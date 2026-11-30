@@ -2,17 +2,9 @@
   description = "Home Manager configuration for Anish Sevekari";
 
   inputs = {
-    # Tie inputs to ones defined in nixos configuration
-    nixos-config.url = "github:andyseve/nixos";
-    nixpkgs.follows = "nixos-config/nixpkgs";
-    unstable.follows = "nixos-config/unstable";
-    treefmt-nix.follows = "nixos-config/treefmt-nix";
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-25.11";
+    treefmt-nix.url = "github:numtide/treefmt-nix";
     treefmt-nix.inputs.nixpkgs.follows = "nixpkgs";
-
-    # Manages configs and home directory
-    home-manager.url = "github:nix-community/home-manager/release-25.11";
-    home-manager.inputs.nixpkgs.follows = "nixpkgs";
-
   };
 
   outputs =
@@ -25,24 +17,6 @@
         "x86_64-linux"
       ];
       forAllSystems = inputs.nixpkgs.lib.genAttrs supportedSystems;
-
-      mkHost = host: hostConfig: {
-        name = "stranger@${host}";
-        value = inputs.home-manager.lib.homeManagerConfiguration {
-          pkgs = import inputs.nixpkgs {
-            system = hostConfig.system;
-            config.allowUnfree = hostConfig.unfree;
-          };
-          extraSpecialArgs = {
-            upkgs = import inputs.unstable {
-              system = hostConfig.system;
-              config.allowUnfree = hostConfig.unfree;
-            };
-            inherit hostConfig;
-          };
-          modules = inputs.nixos-config.utils.listModules (toString ./modules);
-        };
-      };
     in
     rec {
       packages = forAllSystems (
@@ -111,8 +85,6 @@
         };
       });
 
-      hostnames = inputs.nixos-config.hostnames;
-      homeConfigurations = inputs.nixpkgs.lib.mapAttrs' mkHost inputs.nixos-config.hostConfigs;
       homeModules = {
         default = ./modules/default.nix;
         kitty = ./modules/kitty/kitty.nix;
@@ -120,6 +92,10 @@
         vscode = ./modules/vscode/vscode.nix;
         zsh = ./modules/zsh/zsh.nix;
       };
-      formatter = inputs.nixos-config.formatter;
+      formatter = forAllSystems (
+        system:
+        (inputs.treefmt-nix.lib.evalModule inputs.nixpkgs.legacyPackages.${system} ./treefmt.nix)
+        .config.build.wrapper
+      );
     };
 }
