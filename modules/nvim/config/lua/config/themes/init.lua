@@ -114,5 +114,25 @@ vim.api.nvim_create_user_command(
 	}
 )
 
-local theme = require("core.user").theme
-set_catppuccin_theme(theme)
+local function load_managed_palette()
+	local theme_dir = vim.fn.stdpath("config") .. "/palette"
+	local path = theme_dir .. "/active/palette.json"
+	if vim.fn.filereadable(path) == 0 then
+		path = theme_dir .. "/palette.json"
+	end
+	if vim.fn.filereadable(path) == 0 then
+		return
+	end
+	return vim.json.decode(table.concat(vim.fn.readfile(path), "\n"))
+end
+
+local palette = load_managed_palette()
+if palette then
+	vim.o.background = palette.background
+	require("catppuccin").setup(vim.tbl_extend("force", config, {
+		color_overrides = { all = palette.colors },
+	}))
+	vim.cmd.colorscheme("catppuccin")
+else
+	set_catppuccin_theme(require("core.user").theme)
+end

@@ -20,7 +20,7 @@ directory to match your machine.
 ```nix
 {
   inputs = {
-    dotfiles.url = "github:andyseve/home-manager/ad0380da65209f8a5c5baacdd25ac38475abc43a";
+    dotfiles.url = "github:andyseve/home-manager";
     nixpkgs.follows = "dotfiles/nixpkgs";
     home-manager.url = "github:nix-community/home-manager/release-25.11";
     home-manager.inputs.nixpkgs.follows = "nixpkgs";
@@ -52,6 +52,53 @@ nix run github:nix-community/home-manager/release-25.11 -- switch --flake .#defa
 
 If you already have the CLI installed, you can use
 `home-manager switch --flake .#default`.
+
+## Shared color scheme
+
+The default home module applies one palette to Kitty, Neovim, and the Zsh
+Powerlevel10k prompt. Set `dotfiles.theme` in your Home Manager configuration
+(for example, alongside `home.username` in the standalone example):
+
+```nix
+dotfiles.theme = "solarized-dark";
+```
+
+Available values:
+
+- `catppuccin-mocha` (default)
+- `catppuccin-latte`
+- `catppuccin-frappe`
+- `catppuccin-macchiato`
+- `solarized-dark`
+- `solarized-light`
+
+Run your usual Home Manager switch, then reload Kitty and open a new Zsh or
+Neovim session. If you use a live checkout at `~/.config/home-manager`, update
+it to a revision that includes the shared palette loaders before switching.
+The named colors are defined in `themes/`. Home Manager generates each app's
+palette files under its own XDG config directory, in
+`kitty/palette/`, `nvim/palette/`, and
+`zsh/palette/`.
+
+To select a palette without editing the flake, use the command installed by
+the default profile:
+
+```sh
+set-theme list
+set-theme solarized-dark
+set-theme current
+set-theme reset
+```
+
+To test the selector directly, run `bash themes/set-theme.sh list`. Set
+`HOME_THEME_DIR` to point it at an alternate XDG config root with the three
+application palette directories when testing a theme change.
+
+The selection persists across Home Manager switches. Use `reset` to return to
+`dotfiles.theme`. Running `set-theme` from a Kitty shell reloads that Kitty
+instance after a change. Restart open Zsh and Neovim sessions to pick up the
+new palette. When a live checkout predates the theme selector, activation uses
+the flake's bundled config for the affected apps.
 
 ## Reusable modules
 

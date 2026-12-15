@@ -32,12 +32,16 @@ in
 
   home.sessionVariables.ZDOTDIR = zshTarget;
 
-  home.activation.linkZshConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+  home.activation.linkZshConfig = lib.hm.dag.entryBetween [ "linkGeneration" ] [ "writeBoundary" ] ''
     local_source=${lib.escapeShellArg localSource}
     store_source=${lib.escapeShellArg storeSource}
     target=${lib.escapeShellArg zshTarget}
 
-    if [ -f "$local_source/.zshrc" ]; then
+    if [ -f "$local_source/.zshrc" ] ${
+      lib.optionalString (
+        config ? dotfiles.theme
+      ) "&& grep -Fq '/palette\"' \"$local_source/p10k.zsh\""
+    }; then
       source="$local_source"
     else
       source="$store_source"
