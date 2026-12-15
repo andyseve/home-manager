@@ -75,7 +75,10 @@ Available values:
 Run your usual Home Manager switch, then reload Kitty and open a new Zsh or
 Neovim session. If you use a live checkout at `~/.config/home-manager`, update
 it to a revision that includes the shared palette loaders before switching.
-The named colors are defined in `themes/`.
+The named colors are defined in `themes/`. Home Manager generates each app's
+palette files under its own XDG config directory, in
+`kitty/palette/`, `nvim/palette/`, and
+`zsh/palette/`.
 
 To select a palette without editing the flake, use the command installed by
 the default profile:
@@ -88,8 +91,8 @@ set-theme reset
 ```
 
 To test the selector directly, run `bash themes/set-theme.sh list`. Set
-`HOME_THEME_DIR` to point it at a separate directory containing `palettes/`
-when testing a theme change.
+`HOME_THEME_DIR` to point it at an alternate XDG config root with the three
+application palette directories when testing a theme change.
 
 The selection persists across Home Manager switches. Use `reset` to return to
 `dotfiles.theme`. Running `set-theme` from a Kitty shell reloads that Kitty

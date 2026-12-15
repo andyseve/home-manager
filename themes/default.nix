@@ -56,11 +56,18 @@ let
       '';
     };
 
+  paletteFiles = {
+    kitty = "kitty.conf";
+    nvim = "palette.json";
+    zsh = "palette.zsh";
+  };
+  renderedThemes = lib.mapAttrs (_: renderTheme) themes;
+
   themeSelector = pkgs.writeShellApplication {
     name = "set-theme";
     runtimeInputs = [ pkgs.coreutils ];
     text = ''
-      export HOME_THEME_DIR=${lib.escapeShellArg "${config.xdg.configHome}/home-manager-theme"}
+      export HOME_THEME_DIR=${lib.escapeShellArg config.xdg.configHome}
       export HOME_THEME_DEFAULT=${lib.escapeShellArg config.dotfiles.theme}
       ${builtins.readFile ./set-theme.sh}
     '';
@@ -76,16 +83,22 @@ in
 
   config = {
     home.packages = [ themeSelector ];
-    xdg.configFile =
-      lib.mapAttrs' (name: text: lib.nameValuePair "home-manager-theme/${name}" { inherit text; }) (
-        renderTheme themes.${config.dotfiles.theme}
-      )
-      // lib.foldlAttrs (
-        files: name: theme:
-        files
+    xdg.configFile = lib.mergeAttrsList (
+      lib.mapAttrsToList (
+        app: file:
+        let
+          directory = "${app}/palette";
+        in
+        {
+          "${directory}/${file}".text = renderedThemes.${config.dotfiles.theme}.${file};
+        }
         // lib.mapAttrs' (
-          file: text: lib.nameValuePair "home-manager-theme/palettes/${name}/${file}" { inherit text; }
-        ) (renderTheme theme)
-      ) { } themes;
+          name: rendered:
+          lib.nameValuePair "${directory}/palettes/${name}/${file}" {
+            text = rendered.${file};
+          }
+        ) renderedThemes
+      ) paletteFiles
+    );
   };
 }

@@ -115,11 +115,7 @@ vim.api.nvim_create_user_command(
 )
 
 local function load_managed_palette()
-	local xdg_config = vim.env.XDG_CONFIG_HOME
-	if not xdg_config or xdg_config == "" then
-		xdg_config = vim.fn.expand("~/.config")
-	end
-	local theme_dir = xdg_config .. "/home-manager-theme"
+	local theme_dir = vim.fn.stdpath("config") .. "/palette"
 	local path = theme_dir .. "/active/palette.json"
 	if vim.fn.filereadable(path) == 0 then
 		path = theme_dir .. "/palette.json"
