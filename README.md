@@ -10,6 +10,49 @@ The system flake defines the named host profiles and activates the matching home
 home-manager switch --flake github:andyseve/nixos#stranger@ziraeal
 ```
 
+## Standalone default profile
+
+To use the default Zsh, Neovim, and Kitty configuration on its own, create a
+`flake.nix` in a separate directory with the following contents. This example
+uses `stranger` on Apple Silicon macOS. Set the system, username, and home
+directory to match your machine.
+
+```nix
+{
+  inputs = {
+    dotfiles.url = "github:andyseve/home-manager/ad0380da65209f8a5c5baacdd25ac38475abc43a";
+    nixpkgs.follows = "dotfiles/nixpkgs";
+    home-manager.url = "github:nix-community/home-manager/release-25.11";
+    home-manager.inputs.nixpkgs.follows = "nixpkgs";
+  };
+
+  outputs =
+    { dotfiles, nixpkgs, home-manager, ... }:
+    {
+      homeConfigurations.default = home-manager.lib.homeManagerConfiguration {
+        pkgs = nixpkgs.legacyPackages.aarch64-darwin;
+        modules = [
+          dotfiles.homeModules.default
+          {
+            home.username = "stranger";
+            home.homeDirectory = "/Users/stranger";
+          }
+        ];
+      };
+    };
+}
+```
+
+Run this from the directory containing that flake. The command uses upstream
+Home Manager's CLI, so it also works on a first install.
+
+```sh
+nix run github:nix-community/home-manager/release-25.11 -- switch --flake .#default
+```
+
+If you already have the CLI installed, you can use
+`home-manager switch --flake .#default`.
+
 ## Reusable modules
 
 The root flake exports `homeModules.default`, `homeModules.zsh`, `homeModules.nvim`, `homeModules.kitty`, and `homeModules.vscode` for use from other Home Manager, NixOS, or nix-darwin flakes.
