@@ -20,7 +20,7 @@ directory to match your machine.
 ```nix
 {
   inputs = {
-    dotfiles.url = "github:andyseve/home-manager/340ec7a8d96e6c46b44fc01876ed70fdecd167c4";
+    dotfiles.url = "github:andyseve/home-manager";
     nixpkgs.follows = "dotfiles/nixpkgs";
     home-manager.url = "github:nix-community/home-manager/release-25.11";
     home-manager.inputs.nixpkgs.follows = "nixpkgs";
@@ -81,16 +81,21 @@ To select a palette without editing the flake, use the command installed by
 the default profile:
 
 ```sh
-set-home-theme list
-set-home-theme solarized-dark
-set-home-theme current
-set-home-theme reset
+set-theme list
+set-theme solarized-dark
+set-theme current
+set-theme reset
 ```
 
+To test the selector directly, run `bash themes/set-theme.sh list`. Set
+`HOME_THEME_DIR` to point it at a separate directory containing `palettes/`
+when testing a theme change.
+
 The selection persists across Home Manager switches. Use `reset` to return to
-`dotfiles.theme`. Reload Kitty and restart open Zsh and Neovim sessions after
-changing the selection. When a live checkout predates the theme selector,
-activation uses the flake's bundled config for the affected apps.
+`dotfiles.theme`. Running `set-theme` from a Kitty shell reloads that Kitty
+instance after a change. Restart open Zsh and Neovim sessions to pick up the
+new palette. When a live checkout predates the theme selector, activation uses
+the flake's bundled config for the affected apps.
 
 ## Reusable modules
 

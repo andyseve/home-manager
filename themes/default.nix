@@ -57,53 +57,12 @@ let
     };
 
   themeSelector = pkgs.writeShellApplication {
-    name = "set-home-theme";
+    name = "set-theme";
     runtimeInputs = [ pkgs.coreutils ];
     text = ''
-      theme_dir=${lib.escapeShellArg "${config.xdg.configHome}/home-manager-theme"}
-      active="$theme_dir/active"
-
-      current() {
-        if [[ -L "$active" && -d "$active" ]]; then
-          basename "$(readlink "$active")"
-        else
-          printf '%s\n' ${lib.escapeShellArg config.dotfiles.theme}
-        fi
-      }
-
-      case "''${1:-current}" in
-        list)
-          printf '%s\n' ${lib.escapeShellArgs (builtins.attrNames themes)}
-          exit
-          ;;
-        current)
-          current
-          exit
-          ;;
-      esac
-
-      if [[ -e "$active" && ! -L "$active" ]]; then
-        printf 'Theme selection path already exists: %s\n' "$active" >&2
-        exit 1
-      fi
-
-      case "$1" in
-        reset)
-          rm -f -- "$active"
-          ;;
-        ${lib.concatStringsSep "|" (builtins.attrNames themes)})
-          selection=$(mktemp -d "$theme_dir/.selection.XXXXXXXX")
-          trap 'rm -rf -- "$selection"' EXIT
-          ln -s -- "palettes/$1" "$selection/active"
-          mv -Tf -- "$selection/active" "$active"
-          ;;
-        *)
-          printf 'Unknown theme: %s. Run set-home-theme list for valid themes.\n' "$1" >&2
-          exit 2
-          ;;
-      esac
-
-      printf 'Active theme: %s\n' "$(current)"
+      export HOME_THEME_DIR=${lib.escapeShellArg "${config.xdg.configHome}/home-manager-theme"}
+      export HOME_THEME_DEFAULT=${lib.escapeShellArg config.dotfiles.theme}
+      ${builtins.readFile ./set-theme.sh}
     '';
   };
 

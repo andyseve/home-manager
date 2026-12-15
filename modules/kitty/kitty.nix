@@ -28,12 +28,19 @@ in
       source="$store_source"
     fi
 
-    if [ -e "$target" ] && [ ! -L "$target" ]; then
-      echo "kitty config target exists and is not a symlink: $target" >&2
+    # Kitty resolves relative palette includes through the config directory.
+    # Replace the old directory symlink so those includes stay under XDG_CONFIG_HOME.
+    if [ -L "$target" ]; then
+      unlink "$target"
+    fi
+    mkdir -p "$target"
+
+    config_file="$target/kitty.conf"
+    if [ -e "$config_file" ] && [ ! -L "$config_file" ]; then
+      echo "kitty config target exists and is not a symlink: $config_file" >&2
       exit 1
     fi
 
-    mkdir -p "$(dirname "$target")"
-    ln -sfn "$source" "$target"
+    ln -sfn "$source/kitty.conf" "$config_file"
   '';
 }
