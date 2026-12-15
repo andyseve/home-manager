@@ -23,7 +23,9 @@
   emulate -L zsh -o extended_glob
 
   # Load the shared palette when a Home Manager profile supplies it.
-  local palette_file="${XDG_CONFIG_HOME:-$HOME/.config}/home-manager-theme/palette.zsh"
+  local theme_dir="${XDG_CONFIG_HOME:-$HOME/.config}/home-manager-theme"
+  local palette_file="$theme_dir/active/palette.zsh"
+  [[ -r "$palette_file" ]] || palette_file="$theme_dir/palette.zsh"
   unset dotfiles_prompt_colors
   [[ ! -r "$palette_file" ]] || source "$palette_file"
 

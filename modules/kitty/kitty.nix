@@ -18,7 +18,11 @@ in
     store_source=${lib.escapeShellArg storeSource}
     target=${lib.escapeShellArg kittyTarget}
 
-    if [ -f "$local_source/kitty.conf" ]; then
+    if [ -f "$local_source/kitty.conf" ] ${
+      lib.optionalString (
+        config ? dotfiles.theme
+      ) "&& grep -Fq 'active/kitty.conf' \"$local_source/kitty.conf\""
+    }; then
       source="$local_source"
     else
       source="$store_source"

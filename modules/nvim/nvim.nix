@@ -17,7 +17,11 @@ in
     store_source=${lib.escapeShellArg storeSource}
     target=${lib.escapeShellArg nvimTarget}
 
-    if [ -f "$local_source/init.lua" ]; then
+    if [ -f "$local_source/init.lua" ] ${
+      lib.optionalString (
+        config ? dotfiles.theme
+      ) "&& grep -Fq 'active/palette.json' \"$local_source/lua/config/themes/init.lua\""
+    }; then
       source="$local_source"
     else
       source="$store_source"

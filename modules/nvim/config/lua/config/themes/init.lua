@@ -119,7 +119,11 @@ local function load_managed_palette()
 	if not xdg_config or xdg_config == "" then
 		xdg_config = vim.fn.expand("~/.config")
 	end
-	local path = xdg_config .. "/home-manager-theme/palette.json"
+	local theme_dir = xdg_config .. "/home-manager-theme"
+	local path = theme_dir .. "/active/palette.json"
+	if vim.fn.filereadable(path) == 0 then
+		path = theme_dir .. "/palette.json"
+	end
 	if vim.fn.filereadable(path) == 0 then
 		return
 	end
