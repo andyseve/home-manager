@@ -1,24 +1,70 @@
 # Home Manager configuration
 
-This flake exposes complete Home Manager configurations, reusable modules, and focused runnable environments.
+This flake exposes reusable Home Manager modules and portable shell and editor packages.
 
 ## Full profile
 
+The system flake defines the named host profiles and activates the matching home profile on system switches. It also exposes each profile for standalone Home Manager builds and switches.
+
 ```sh
-home-manager switch --flake .#<hostname>
+home-manager switch --flake github:andyseve/nixos#stranger@ziraeal
 ```
+
+## Standalone default profile
+
+To use the default Zsh, Neovim, and Kitty configuration on its own, create a
+`flake.nix` in a separate directory with the following contents. This example
+uses `stranger` on Apple Silicon macOS. Set the system, username, and home
+directory to match your machine.
+
+```nix
+{
+  inputs = {
+    dotfiles.url = "github:andyseve/home-manager/ad0380da65209f8a5c5baacdd25ac38475abc43a";
+    nixpkgs.follows = "dotfiles/nixpkgs";
+    home-manager.url = "github:nix-community/home-manager/release-25.11";
+    home-manager.inputs.nixpkgs.follows = "nixpkgs";
+  };
+
+  outputs =
+    { dotfiles, nixpkgs, home-manager, ... }:
+    {
+      homeConfigurations.default = home-manager.lib.homeManagerConfiguration {
+        pkgs = nixpkgs.legacyPackages.aarch64-darwin;
+        modules = [
+          dotfiles.homeModules.default
+          {
+            home.username = "stranger";
+            home.homeDirectory = "/Users/stranger";
+          }
+        ];
+      };
+    };
+}
+```
+
+Run this from the directory containing that flake. The command uses upstream
+Home Manager's CLI, so it also works on a first install.
+
+```sh
+nix run github:nix-community/home-manager/release-25.11 -- switch --flake .#default
+```
+
+If you already have the CLI installed, you can use
+`home-manager switch --flake .#default`.
 
 ## Reusable modules
 
 The root flake exports `homeModules.default`, `homeModules.zsh`, `homeModules.nvim`, `homeModules.kitty`, and `homeModules.vscode` for use from other Home Manager, NixOS, or nix-darwin flakes.
 
-## Temporary environments
+## Portable packages and apps
 
 Run the configured shell or editor without activating the full profile:
 
 ```sh
-nix run .#zsh
-nix run .#nvim -- <files>
+nix run github:andyseve/home-manager#zsh
+nix run github:andyseve/home-manager#nvim -- <files>
+nix profile install github:andyseve/home-manager#nvim
 ```
 
 When this repository exists at `~/.config/home-manager`, the runnable apps and Home Manager activation use its config files so edits are live. Remote flake consumers fall back to the immutable store-backed copies.
