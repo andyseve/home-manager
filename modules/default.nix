@@ -1,5 +1,6 @@
 {
   imports = [
+    ../themes
     ./zsh/zsh.nix
     ./nvim/nvim.nix
     ./kitty/kitty.nix
