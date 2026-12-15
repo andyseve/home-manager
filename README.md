@@ -20,7 +20,7 @@ directory to match your machine.
 ```nix
 {
   inputs = {
-    dotfiles.url = "github:andyseve/home-manager/ad0380da65209f8a5c5baacdd25ac38475abc43a";
+    dotfiles.url = "github:andyseve/home-manager/2704e6468218c09461d3a629cd2c56e9744a321b";
     nixpkgs.follows = "dotfiles/nixpkgs";
     home-manager.url = "github:nix-community/home-manager/release-25.11";
     home-manager.inputs.nixpkgs.follows = "nixpkgs";
@@ -52,6 +52,30 @@ nix run github:nix-community/home-manager/release-25.11 -- switch --flake .#defa
 
 If you already have the CLI installed, you can use
 `home-manager switch --flake .#default`.
+
+## Shared color scheme
+
+The default home module applies one palette to Kitty, Neovim, and the Zsh
+Powerlevel10k prompt. Set `dotfiles.theme` in your Home Manager configuration
+(for example, alongside `home.username` in the standalone example):
+
+```nix
+dotfiles.theme = "solarized-dark";
+```
+
+Available values:
+
+- `catppuccin-mocha` (default)
+- `catppuccin-latte`
+- `catppuccin-frappe`
+- `catppuccin-macchiato`
+- `solarized-dark`
+- `solarized-light`
+
+Run your usual Home Manager switch, then reload Kitty and open a new Zsh or
+Neovim session. If you use a live checkout at `~/.config/home-manager`, update
+it to a revision that includes the shared palette loaders before switching.
+The named colors are defined in `themes/`.
 
 ## Reusable modules
 
