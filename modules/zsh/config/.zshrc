@@ -180,10 +180,7 @@ bindkey -r -M vicmd 'j'
 ################################################################################
 
 # Importing functions and commands
-for file in $ZSH_HOME/functions/*.zsh; do
-	source $file
-done
-for file in $ZSH_WORK_HOME/functions/*.zsh(N); do
+for file in $ZSH_HOME/functions/*.zsh $ZSH_WORK_HOME/functions/*.zsh(N); do
 	source $file
 done
 
@@ -252,10 +249,7 @@ alias alert='notify-send --urgency=low -i "$([ $? = 0 ] && echo terminal || echo
 # alias alert='tput bel'
 
 # Importing Aliases
-for file in $ZSH_HOME/aliases/*.zsh; do
-	source $file
-done
-for file in $ZSH_WORK_HOME/aliases/*.zsh(N); do
+for file in $ZSH_HOME/aliases/*.zsh $ZSH_WORK_HOME/aliases/*.zsh(N); do
 	source $file
 done
 
