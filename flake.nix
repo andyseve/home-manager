@@ -87,6 +87,7 @@
 
       homeModules = {
         default = ./modules/default.nix;
+        agents = ./modules/agents/agents.nix;
         kitty = ./modules/kitty/kitty.nix;
         nvim = ./modules/nvim/nvim.nix;
         vscode = ./modules/vscode/vscode.nix;
