@@ -13,6 +13,7 @@
 - `modules/zsh/`: Zsh module and shell configuration.
 - `modules/nvim/`: Neovim module and Lua configuration.
 - `modules/kitty/`: Kitty terminal module and configuration.
+- `modules/agents/`: Agent skills for Claude Code and Codex; activation (or `nix run .#agents`) links them, plus private skills from `~/.config/work/agents/skills`, into `~/.claude/skills` and `~/.codex/skills`.
 - `modules/scripts/`: Python scripts packaged from `pyproject.toml` and put on PATH by the zsh module; launchers run the live checkout's sources.
 - `treefmt.nix`: Formatter configuration using deadnix and nixfmt.
 - Put new program-specific modules under `modules/<name>/` and import them from `modules/default.nix` when they belong in the full profile.

@@ -87,10 +87,17 @@
           type = "app";
           program = "${packages.${system}.nvim}/bin/nvim";
         };
+        agents = {
+          type = "app";
+          program = "${
+            inputs.nixpkgs.legacyPackages.${system}.callPackage ./modules/agents/link.nix { }
+          }/bin/link-agents";
+        };
       });
 
       homeModules = {
         default = ./modules/default.nix;
+        agents = ./modules/agents/agents.nix;
         kitty = ./modules/kitty/kitty.nix;
         nvim = ./modules/nvim/nvim.nix;
         vscode = ./modules/vscode/vscode.nix;
