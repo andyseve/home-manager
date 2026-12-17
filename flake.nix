@@ -23,13 +23,17 @@
         system:
         let
           pkgs = import inputs.nixpkgs { inherit system; };
+          scripts = pkgs.callPackage ./modules/scripts/package.nix { };
         in
         {
+          inherit scripts;
+
           zsh = pkgs.writeShellApplication {
             name = "zsh";
             runtimeInputs = [
               pkgs.git
               pkgs.zsh
+              scripts
             ];
             text = ''
               local_config="$HOME/.config/home-manager/modules/zsh/config"
