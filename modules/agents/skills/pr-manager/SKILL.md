@@ -5,7 +5,7 @@ description: Track and manage the project's branches and PRs. Use when asked to 
 
 Files live in `$REPORTS/pull_requests/`:
 
-- `branches.yaml`: hand-edited; `pr-tracker` never writes it. Add or regroup branches here.
+- `branches.yaml`: hand-edited; `pull-request-tracker` never writes it. Add or regroup branches here.
 
   ```yaml
   topics:
@@ -17,9 +17,9 @@ Files live in `$REPORTS/pull_requests/`:
 - `pull_requests.md`: generated. Each topic lists `<state glyph> [#N](url) Title`, then a
   Worktrees table of branch, PR, worktree path and notes link.
 - `<branch>.md`: the PR title and body between `<!-- pr-description:start -->` and
-  `<!-- pr-description:end -->` are owned by `pr-tracker`; keep notes below that block.
+  `<!-- pr-description:end -->` are owned by `pull-request-tracker`; keep notes below that block.
 
-Sync with `pr-tracker` from any worktree of the project:
+Sync with `pull-request-tracker` from any worktree of the project:
 
 - `--force-sync-desc`: overwrite description blocks that differ from GitHub. Pass it only when
   the user asks.
