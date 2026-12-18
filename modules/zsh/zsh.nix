@@ -28,7 +28,10 @@ let
 in
 {
   programs.zsh.enable = true;
-  home.packages = [ pkgs.zsh ];
+  home.packages = [
+    pkgs.zsh
+    (pkgs.callPackage ../scripts/package.nix { })
+  ];
 
   home.sessionVariables.ZDOTDIR = zshTarget;
 
