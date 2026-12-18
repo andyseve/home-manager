@@ -95,6 +95,20 @@
         };
       });
 
+      checks = forAllSystems (
+        system:
+        let
+          pkgs = inputs.nixpkgs.legacyPackages.${system};
+          linkAgents = pkgs.callPackage ./modules/agents/link.nix { };
+        in
+        {
+          link-agents = pkgs.runCommand "link-agents-test" { } ''
+            ${pkgs.bash}/bin/bash ${./modules/agents/link_test.sh} ${linkAgents}/bin/link-agents
+            touch $out
+          '';
+        }
+      );
+
       homeModules = {
         default = ./modules/default.nix;
         agents = ./modules/agents/agents.nix;
