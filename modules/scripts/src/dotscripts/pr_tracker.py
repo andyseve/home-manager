@@ -169,7 +169,9 @@ def check_yaml(topics):
                 continue
             if not isinstance(number, int):
                 flags.append(f"{branch}: PR number {number!r} is not an integer")
-            elif number in seen_numbers:
+                topic["branches"][branch] = None
+                continue
+            if number in seen_numbers:
                 flags.append(f"{branch}: #{number} is also listed for {seen_numbers[number]}")
             seen_numbers[number] = branch
     return flags
