@@ -87,10 +87,31 @@
           type = "app";
           program = "${packages.${system}.nvim}/bin/nvim";
         };
+        agents = {
+          type = "app";
+          program = "${
+            inputs.nixpkgs.legacyPackages.${system}.callPackage ./modules/agents/link.nix { }
+          }/bin/link-agents";
+        };
       });
+
+      checks = forAllSystems (
+        system:
+        let
+          pkgs = inputs.nixpkgs.legacyPackages.${system};
+          linkAgents = pkgs.callPackage ./modules/agents/link.nix { };
+        in
+        {
+          link-agents = pkgs.runCommand "link-agents-test" { } ''
+            ${pkgs.bash}/bin/bash ${./modules/agents/link_test.sh} ${linkAgents}/bin/link-agents
+            touch $out
+          '';
+        }
+      );
 
       homeModules = {
         default = ./modules/default.nix;
+        agents = ./modules/agents/agents.nix;
         kitty = ./modules/kitty/kitty.nix;
         nvim = ./modules/nvim/nvim.nix;
         vscode = ./modules/vscode/vscode.nix;
