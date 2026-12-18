@@ -1,8 +1,8 @@
 [project]
-name = "dotscripts"
+name = "git-utils"
 version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = ["pyyaml"]
 
 [project.scripts]
-pr-tracker = "dotscripts.pr_tracker:main"
+pull-request-tracker = "git_utils.pull_request_tracker:main"

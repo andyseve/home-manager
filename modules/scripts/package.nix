@@ -48,6 +48,6 @@ let
     };
 in
 symlinkJoin {
-  name = "dotscripts";
+  name = "git-utils";
   paths = lib.mapAttrsToList launcher pyproject.project.scripts;
 }
