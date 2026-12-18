@@ -2,7 +2,7 @@
 alias showuser='cut -d: -f1 /etc/passwd'
 alias my-ip="curl http://ipecho.net/plain; echo"
 alias fetch="neofetch"
-alias prs="pr-tracker"
+alias prs="pull-request-tracker"
 
 alias viml="vim -u $HOME/.config/home-manager/modules/vim/config/vimrc.lite"
 alias vimn="vim -u $HOME/.config/home-manager/modules/vim/config/vimrc.noplugin"

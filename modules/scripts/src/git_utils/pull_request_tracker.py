@@ -77,7 +77,7 @@ def project_worktrees(worktrees, current_branch):
     return root, [w for w in worktrees if w.branch and belongs_to(w.branch, root.branch)]
 
 
-def fetch_pr(number):
+def fetch_pull_request(number):
     fields = "number,headRefName,title,body,state,isDraft,url"
     data = json.loads(run("gh", "pr", "view", str(number), "--json", fields))
     state = PrState.DRAFT if data["isDraft"] and data["state"] == "OPEN" else PrState[data["state"]]
@@ -94,10 +94,10 @@ def notes_name(branch):
     return branch.replace("/", "_") + ".md"
 
 
-def description_block(pr):
-    lines = [DESC_START, f"# [#{pr.number}]({pr.url}) {pr.title}" if pr else "", ""]
-    if pr and pr.body:
-        lines += [pr.body, ""]
+def description_block(pull_request):
+    lines = [DESC_START, f"# [#{pull_request.number}]({pull_request.url}) {pull_request.title}" if pull_request else "", ""]
+    if pull_request and pull_request.body:
+        lines += [pull_request.body, ""]
     return "\n".join(lines + [DESC_END])
 
 
@@ -110,13 +110,13 @@ def split_notes(text):
     return text[:end], text[end:]
 
 
-def sync_notes(path, branch, pr, force):
+def sync_notes(path, branch, pull_request, force):
     """Write the description block into a <branch>.md; return a flag message on mismatch."""
-    block = description_block(pr)
+    block = description_block(pull_request)
     if not path.exists():
         path.write_text(f"{block}\n\n## Notes\n")
         return None
-    if pr is None:
+    if pull_request is None:
         return None
     local_block, rest = split_notes(path.read_text())
     if local_block is None:
@@ -130,26 +130,26 @@ def sync_notes(path, branch, pr, force):
     return f"{branch}: description in {path.name} differs from GitHub (rerun with --force-sync-desc to overwrite)"
 
 
-def render_summary(topics, prs, branch_paths, extra_worktrees):
+def render_summary(topics, pull_requests, branch_paths, extra_worktrees):
     lines = ["# Pull requests", ""]
     for topic in topics:
         lines += [f"## {topic['name']}", ""]
         for branch, number in topic["branches"].items():
-            pr = prs.get(number)
-            if pr:
-                lines.append(f"- {pr.state.value} [#{pr.number}]({pr.url}) {pr.title}")
+            pull_request = pull_requests.get(number)
+            if pull_request:
+                lines.append(f"- {pull_request.state.value} [#{pull_request.number}]({pull_request.url}) {pull_request.title}")
         lines.append("")
 
     lines += ["## Worktrees", "", "| Branch | PR | Worktree | Notes |", "| --- | --- | --- | --- |"]
     rows = [(b, n, True) for topic in topics for b, n in topic["branches"].items()]
     rows += [(w.branch, None, False) for w in extra_worktrees]
     for branch, number, has_notes in rows:
-        pr = prs.get(number)
-        pr_cell = f"[#{pr.number}]({pr.url})" if pr else (f"#{number}" if number else "")
+        pull_request = pull_requests.get(number)
+        pull_request_cell = f"[#{pull_request.number}]({pull_request.url})" if pull_request else (f"#{number}" if number else "")
         path = branch_paths.get(branch)
         path_cell = f"`{display_path(path)}`" if path else ""
         notes_cell = f"[notes]({notes_name(branch)})" if has_notes else ""
-        lines.append(f"| `{branch}` | {pr_cell} | {path_cell} | {notes_cell} |")
+        lines.append(f"| `{branch}` | {pull_request_cell} | {path_cell} | {notes_cell} |")
     return "\n".join(lines) + "\n"
 
 
@@ -177,16 +177,16 @@ def check_yaml(topics):
     return flags
 
 
-def fetch_prs(numbers):
-    prs, flags = {}, []
+def fetch_pull_requests(numbers):
+    pull_requests, flags = {}, []
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
-        futures = {pool.submit(fetch_pr, n): n for n in numbers}
+        futures = {pool.submit(fetch_pull_request, n): n for n in numbers}
         for future, number in futures.items():
             try:
-                prs[number] = future.result()
+                pull_requests[number] = future.result()
             except subprocess.CalledProcessError as error:
                 flags.append(f"#{number}: gh pr view failed: {error.stderr.strip()}")
-    return prs, flags
+    return pull_requests, flags
 
 
 def main():
@@ -216,23 +216,23 @@ def main():
     flags = check_yaml(topics)
 
     numbers = {n for t in topics for n in t["branches"].values() if isinstance(n, int)}
-    prs, fetch_flags = fetch_prs(sorted(numbers))
+    pull_requests, fetch_flags = fetch_pull_requests(sorted(numbers))
     flags += fetch_flags
 
     for topic in topics:
         for branch, number in topic["branches"].items():
-            pr = prs.get(number)
-            if pr and pr.branch != branch:
-                flags.append(f"{branch}: #{number} belongs to branch {pr.branch}")
-                pr = None
-            flag = sync_notes(out_dir / notes_name(branch), branch, pr, args.force_sync_desc)
+            pull_request = pull_requests.get(number)
+            if pull_request and pull_request.branch != branch:
+                flags.append(f"{branch}: #{number} belongs to branch {pull_request.branch}")
+                pull_request = None
+            flag = sync_notes(out_dir / notes_name(branch), branch, pull_request, args.force_sync_desc)
             if flag:
                 flags.append(flag)
 
     branch_paths = {w.branch: w.path for w in worktrees}
     listed = listed_branches(topics)
     extra_worktrees = [w for w in worktrees if w.branch not in listed]
-    (out_dir / "pull_requests.md").write_text(render_summary(topics, prs, branch_paths, extra_worktrees))
+    (out_dir / "pull_requests.md").write_text(render_summary(topics, pull_requests, branch_paths, extra_worktrees))
 
     print(f"wrote {display_path(out_dir / 'pull_requests.md')}")
     for flag in flags:
