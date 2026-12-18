@@ -1,5 +1,5 @@
 ---
-name: pr-manager
+name: pull-request-manager
 description: Track and manage the project's branches and PRs. Use when asked to update, sync or list the project's PRs, branches or worktrees, or to add a branch or PR to the tracker.
 ---
 
