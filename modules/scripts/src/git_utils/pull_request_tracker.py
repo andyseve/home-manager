@@ -52,7 +52,9 @@ class PullRequest:
 
 
 def run(*cmd, cwd=None):
-    return subprocess.run(cmd, cwd=cwd, check=True, capture_output=True, text=True).stdout
+    return subprocess.run(
+        cmd, cwd=cwd, check=True, capture_output=True, text=True
+    ).stdout
 
 
 def list_worktrees():
@@ -70,19 +72,31 @@ def belongs_to(branch, root_branch):
 
 def project_worktrees(worktrees, current_branch):
     """Return (project root, its worktrees); a project root's branch is a `_`-prefix of its worktrees' branches."""
-    roots = [w for w in worktrees if w.branch and current_branch and belongs_to(current_branch, w.branch)]
+    roots = [
+        w
+        for w in worktrees
+        if w.branch and current_branch and belongs_to(current_branch, w.branch)
+    ]
     if not roots:
         return worktrees[0], worktrees
     root = min(roots, key=lambda w: len(w.branch))
-    return root, [w for w in worktrees if w.branch and belongs_to(w.branch, root.branch)]
+    return root, [
+        w for w in worktrees if w.branch and belongs_to(w.branch, root.branch)
+    ]
 
 
 def fetch_pull_request(number):
     fields = "number,headRefName,title,body,state,isDraft,url"
     data = json.loads(run("gh", "pr", "view", str(number), "--json", fields))
-    state = PrState.DRAFT if data["isDraft"] and data["state"] == "OPEN" else PrState[data["state"]]
+    state = (
+        PrState.DRAFT
+        if data["isDraft"] and data["state"] == "OPEN"
+        else PrState[data["state"]]
+    )
     body = data["body"].replace("\r\n", "\n").strip()
-    return PullRequest(data["number"], data["headRefName"], data["title"], body, state, data["url"])
+    return PullRequest(
+        data["number"], data["headRefName"], data["title"], body, state, data["url"]
+    )
 
 
 def display_path(path):
@@ -95,7 +109,15 @@ def notes_name(branch):
 
 
 def description_block(pull_request):
-    lines = [DESC_START, f"# [#{pull_request.number}]({pull_request.url}) {pull_request.title}" if pull_request else "", ""]
+    lines = [
+        DESC_START,
+        (
+            f"# [#{pull_request.number}]({pull_request.url}) {pull_request.title}"
+            if pull_request
+            else ""
+        ),
+        "",
+    ]
     if pull_request and pull_request.body:
         lines += [pull_request.body, ""]
     return "\n".join(lines + [DESC_END])
@@ -137,19 +159,32 @@ def render_summary(topics, pull_requests, branch_paths, extra_worktrees):
         for branch, number in topic["branches"].items():
             pull_request = pull_requests.get(number)
             if pull_request:
-                lines.append(f"- {pull_request.state.value} [#{pull_request.number}]({pull_request.url}) {pull_request.title}")
+                lines.append(
+                    f"- {pull_request.state.value} [#{pull_request.number}]({pull_request.url}) {pull_request.title}"
+                )
         lines.append("")
 
-    lines += ["## Worktrees", "", "| Branch | PR | Worktree | Notes |", "| --- | --- | --- | --- |"]
+    lines += [
+        "## Worktrees",
+        "",
+        "| Branch | PR | Worktree | Notes |",
+        "| --- | --- | --- | --- |",
+    ]
     rows = [(b, n, True) for topic in topics for b, n in topic["branches"].items()]
     rows += [(w.branch, None, False) for w in extra_worktrees]
     for branch, number, has_notes in rows:
         pull_request = pull_requests.get(number)
-        pull_request_cell = f"[#{pull_request.number}]({pull_request.url})" if pull_request else (f"#{number}" if number else "")
+        pull_request_cell = (
+            f"[#{pull_request.number}]({pull_request.url})"
+            if pull_request
+            else (f"#{number}" if number else "")
+        )
         path = branch_paths.get(branch)
         path_cell = f"`{display_path(path)}`" if path else ""
         notes_cell = f"[notes]({notes_name(branch)})" if has_notes else ""
-        lines.append(f"| `{branch}` | {pull_request_cell} | {path_cell} | {notes_cell} |")
+        lines.append(
+            f"| `{branch}` | {pull_request_cell} | {path_cell} | {notes_cell} |"
+        )
     return "\n".join(lines) + "\n"
 
 
@@ -163,7 +198,9 @@ def check_yaml(topics):
     for topic in topics:
         for branch, number in topic["branches"].items():
             if branch in seen_branches:
-                flags.append(f"{branch}: listed under both '{seen_branches[branch]}' and '{topic['name']}'")
+                flags.append(
+                    f"{branch}: listed under both '{seen_branches[branch]}' and '{topic['name']}'"
+                )
             seen_branches[branch] = topic["name"]
             if number is None:
                 continue
@@ -172,7 +209,9 @@ def check_yaml(topics):
                 topic["branches"][branch] = None
                 continue
             if number in seen_numbers:
-                flags.append(f"{branch}: #{number} is also listed for {seen_numbers[number]}")
+                flags.append(
+                    f"{branch}: #{number} is also listed for {seen_numbers[number]}"
+                )
             seen_numbers[number] = branch
     return flags
 
@@ -190,7 +229,9 @@ def fetch_pull_requests(numbers):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument(
         "--force-sync-desc",
         action="store_true",
@@ -208,7 +249,9 @@ def main():
     out_dir = Path(reports) / "pull_requests"
     yaml_path = out_dir / "branches.yaml"
     if not yaml_path.exists():
-        sys.exit(f"missing {yaml_path}; see `{Path(sys.argv[0]).name} --help` for its format")
+        sys.exit(
+            f"missing {yaml_path}; see `{Path(sys.argv[0]).name} --help` for its format"
+        )
 
     topics = (yaml.safe_load(yaml_path.read_text()) or {}).get("topics") or []
     for topic in topics:
@@ -223,16 +266,22 @@ def main():
         for branch, number in topic["branches"].items():
             pull_request = pull_requests.get(number)
             if pull_request and pull_request.branch != branch:
-                flags.append(f"{branch}: #{number} belongs to branch {pull_request.branch}")
+                flags.append(
+                    f"{branch}: #{number} belongs to branch {pull_request.branch}"
+                )
                 pull_request = None
-            flag = sync_notes(out_dir / notes_name(branch), branch, pull_request, args.force_sync_desc)
+            flag = sync_notes(
+                out_dir / notes_name(branch), branch, pull_request, args.force_sync_desc
+            )
             if flag:
                 flags.append(flag)
 
     branch_paths = {w.branch: w.path for w in worktrees}
     listed = listed_branches(topics)
     extra_worktrees = [w for w in worktrees if w.branch not in listed]
-    (out_dir / "pull_requests.md").write_text(render_summary(topics, pull_requests, branch_paths, extra_worktrees))
+    (out_dir / "pull_requests.md").write_text(
+        render_summary(topics, pull_requests, branch_paths, extra_worktrees)
+    )
 
     print(f"wrote {display_path(out_dir / 'pull_requests.md')}")
     for flag in flags:
