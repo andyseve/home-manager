@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  pkgs,
   ...
 }:
 let
@@ -10,7 +11,16 @@ let
   nvimTarget = "${config.xdg.configHome}/nvim";
 in
 {
-  programs.neovim.enable = true;
+  programs.neovim = {
+    enable = true;
+    extraPackages = with pkgs; [
+      ccls
+      haskell-language-server
+      lua-language-server
+      pyright
+      rust-analyzer
+    ];
+  };
 
   home.activation.linkNvimConfig = lib.hm.dag.entryBetween [ "linkGeneration" ] [ "writeBoundary" ] ''
     local_source=${lib.escapeShellArg localSource}
