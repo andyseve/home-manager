@@ -322,10 +322,14 @@ Spec = {
 		config = function() require("config.toggleterm") end,
 	},
 	{
-		"iamcco/markdown-preview.nvim",
-		build = function()
-			vim.fn["mkdp#util#install"]()
-		end,
+		"OXY2DEV/markview.nvim",
+		commit = "ea8840695d53e939005e9e8579e63cafd3699b67",
+		lazy = false,
+		opts = {
+			preview = {
+				filetypes = { "markdown" },
+			},
+		},
 	},
 	{
 		"goolord/alpha-nvim",
