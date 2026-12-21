@@ -91,7 +91,7 @@ def display_path(path):
 
 
 def notes_name(branch):
-    return branch.replace("/", "_") + ".md"
+    return branch.replace("/", "-") + ".md"
 
 
 def description_block(pull_request):
