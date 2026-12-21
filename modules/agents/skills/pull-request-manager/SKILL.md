@@ -12,6 +12,7 @@ Files live in `$REPORTS/pull_requests/`:
     - name: <topic>
       branches:
         <branch>: <pr number>   # leave empty until the PR exists
+        <branch>: {pr: <pr number>, skip_dev: true}   # tracked, but kept out of the dev branch
   ```
 
 - `pull_requests.md`: generated. Each topic lists `<state glyph> [#N](url) Title`, then a
@@ -26,13 +27,20 @@ Sync with `pull-request-tracker` from any worktree of the project:
 - Exits 1 when it prints any `FLAG:` line (yaml inconsistencies, PR/branch mismatches,
   description drift, failed `gh` calls). Report every `FLAG:` line to the user.
 
-## Dev branch
+## Dev and experiments branches
 
-`$DEV_BRANCH` (`<user>-<project>` or `<user>/<project>`) is `origin/main` with every listed branch
-merged in; working branches are named `$DEV_BRANCH_<task>`. Notes files replace `/` with `-`.
+`git-manager` (run `git-manager --help`) manages two branches built from `branches.yaml`:
 
-- `dev-branch-tree`: the listed branches as a stack tree, with their commits beyond `origin/main`, PR,
-  topic, worktree, how far behind main they are, push state, and whether the dev branch has them.
-- `dev-branch-build`: fetch `origin/main` and rebuild the dev branch from it, merging branches in
-  `branches.yaml` order. On a merge conflict it prints a `FLAG:` with the files and leaves the dev
-  branch unchanged. Fix it by rebasing the branch onto `origin/main`. Ask first.
+- `$DEV_BRANCH` (`<user>-<project>` or `<user>/<project>`): `origin/main` with every listed branch
+  merged in, except those marked `skip_dev: true`. Working branches are `$DEV_BRANCH_<task>`. Notes
+  files replace `/` with `-`.
+- `$DEV_BRANCH-experiments`: experiment configs. It only gains commits, never has a worktree, and
+  records the dev tip of each run as a second parent.
+
+| Command | Does |
+| --- | --- |
+| `git-manager list [git log args]` | `git log --graph` of the listed branches beyond `origin/main`, then each branch's PR, topic, worktree, how far behind main, push state and whether the dev branch has it |
+| `git-manager build-dev` | fetch `origin/main` and rebuild the dev branch, merging in `branches.yaml` order. On a conflict it prints a `FLAG:` with the files and leaves the dev branch unchanged; fix it by rebasing the branch onto `origin/main` (ask first). |
+| `git-manager switch [<suffix>]` | `cd` to the worktree of `$DEV_BRANCH_<suffix>`, or of the dev branch without a suffix |
+| `git-manager switch experiments` | detach the dev worktree at the experiments tip, for launching runs |
+| `git-manager experiments [add]` | show the experiments branch; `add` moves config commits made on the dev branch onto it. They may only touch `$EXPERIMENT_PATHS` (colon-separated). |

@@ -7,6 +7,7 @@ Reads $REPORTS/pull_requests/branches.yaml:
       - name: Some topic
         branches:
           <branch>: <pr number>   # leave empty when there is no PR yet
+          <branch>: {pr: <pr number>, skip_dev: true}   # keep out of $DEV_BRANCH
 
 Writes pull_requests.md and one <branch>.md per listed branch in the same
 directory. Only PR numbers listed in the yaml are fetched from GitHub.
@@ -212,7 +213,8 @@ def main():
 
     topics = (yaml.safe_load(yaml_path.read_text()) or {}).get("topics") or []
     for topic in topics:
-        topic["branches"] = topic.get("branches") or {}
+        branches = topic.get("branches") or {}
+        topic["branches"] = {b: v.get("pr") if isinstance(v, dict) else v for b, v in branches.items()}
     flags = check_yaml(topics)
 
     numbers = {n for t in topics for n in t["branches"].values() if isinstance(n, int)}

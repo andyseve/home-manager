@@ -6,5 +6,4 @@ dependencies = ["pyyaml"]
 
 [project.scripts]
 pull-request-tracker = "git_utils.pull_request_tracker:main"
-dev-branch-build = "git_utils.dev_branch:main_build"
-dev-branch-tree = "git_utils.dev_branch:main_tree"
+git-manager = "git_utils.git_manager:main"
