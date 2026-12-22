@@ -2,15 +2,15 @@
 
 import sys
 
-from git_utils.common import (
+from git_utils.core import (
     BASE,
     branch_worktree,
-    env,
     exists,
+    fetch_env_var,
     is_ancestor,
     list_worktrees,
     require_clean,
-    run,
+    run_git_command,
 )
 from git_utils.dev import EXPERIMENTS
 from git_utils.experiments import experiments_branch
@@ -36,7 +36,7 @@ def dev_worktree(dev_branch):
 
 
 def switch(args):
-    dev_branch = env("DEV_BRANCH")
+    dev_branch = fetch_env_var("DEV_BRANCH")
     if args.target == EXPERIMENTS:
         experiments = experiments_branch(dev_branch)
         if not exists(f"refs/heads/{experiments}"):
@@ -47,14 +47,14 @@ def switch(args):
             f"no worktree has {dev_branch} checked out"
         )
         require_clean(worktree, f"not switched to {experiments}")
-        run("git", "switch", "--quiet", "--detach", experiments, cwd=worktree)
+        run_git_command("switch", "--quiet", "--detach", experiments, cwd=worktree)
     elif args.target is None:
         worktree = dev_worktree(dev_branch) or sys.exit(
             f"no worktree has {dev_branch} checked out"
         )
         if branch_worktree(dev_branch) != worktree:
             require_clean(worktree, f"not switched to {dev_branch}")
-            run("git", "switch", "--quiet", dev_branch, cwd=worktree)
+            run_git_command("switch", "--quiet", dev_branch, cwd=worktree)
     else:
         branch = f"{dev_branch}_{args.target}"
         worktree = branch_worktree(branch) or sys.exit(

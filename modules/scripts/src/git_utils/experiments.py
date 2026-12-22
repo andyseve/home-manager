@@ -1,23 +1,22 @@
 """`git-manager experiments`: the append-only $DEV_BRANCH-experiments branch of experiment configs."""
 
 import os
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-from git_utils.common import (
+from git_utils.core import (
     BASE,
     branch_worktree,
     count,
     display_path,
-    env,
     exists,
+    fetch_env_var,
     is_ancestor,
     move_branch,
     push_status,
     require_clean,
-    run,
+    run_git_command,
 )
 from git_utils.dev import EXPERIMENTS, direct_commits
 
@@ -30,7 +29,7 @@ def experiments_line(dev_branch):
     experiments = experiments_branch(dev_branch)
     if not exists(f"refs/heads/{experiments}"):
         return f"{experiments}  (does not exist yet)"
-    tip = run("git", "log", "-1", "--format=%h %s", experiments).strip()
+    tip = run_git_command("log", "-1", "--format=%h %s", experiments).stdout.strip()
     runs = count(["--first-parent", experiments, "--not", BASE])
     return "  ".join(
         p
@@ -40,7 +39,7 @@ def experiments_line(dev_branch):
 
 
 def changed_paths(old, new):
-    return run("git", "diff", "--name-only", old, new).split()
+    return run_git_command("diff", "--name-only", old, new).stdout.split()
 
 
 def under(path, prefixes):
@@ -52,15 +51,8 @@ def overlay_tree(dev_tip, experiments_tip, paths):
     with tempfile.TemporaryDirectory() as tmp:
         index_env = {**os.environ, "GIT_INDEX_FILE": str(Path(tmp) / "index")}
 
-        def git(*cmd, stdin=None):
-            return subprocess.run(
-                ("git", *cmd),
-                env=index_env,
-                input=stdin,
-                check=True,
-                capture_output=True,
-                text=True,
-            ).stdout
+        def git(*args, stdin=None):
+            return run_git_command(*args, env=index_env, stdin=stdin).stdout
 
         git("read-tree", dev_tip)
         if experiments_tip:
@@ -75,7 +67,7 @@ def overlay_tree(dev_tip, experiments_tip, paths):
 
 
 def experiments_add(dev_branch):
-    paths = [p for p in env("EXPERIMENT_PATHS").split(":") if p]
+    paths = [p for p in fetch_env_var("EXPERIMENT_PATHS").split(":") if p]
     experiments = experiments_branch(dev_branch)
     remote = f"refs/remotes/origin/{experiments}"
     if branch_worktree(experiments):
@@ -89,19 +81,18 @@ def experiments_add(dev_branch):
             f"{dev_branch} has no commits made on it directly; commit the configs there first"
         )
     if (
-        run(
-            "git",
+        run_git_command(
             "rev-list",
             "--first-parent",
             f"--max-count={len(direct)}",
             dev_branch,
-        ).split()
+        ).stdout.split()
         != direct
     ):
         sys.exit(
             f"{dev_branch} has direct commits below its merges; rebuild it after moving them"
         )
-    built_tip = run("git", "rev-parse", f"{direct[-1]}^").strip()
+    built_tip = run_git_command("rev-parse", f"{direct[-1]}^").stdout.strip()
     outside = [p for p in changed_paths(built_tip, dev_branch) if not under(p, paths)]
     if outside:
         sys.exit(
@@ -110,7 +101,7 @@ def experiments_add(dev_branch):
         )
 
     old_tip = (
-        run("git", "rev-parse", experiments).strip()
+        run_git_command("rev-parse", experiments).stdout.strip()
         if exists(f"refs/heads/{experiments}")
         else None
     )
@@ -119,21 +110,23 @@ def experiments_add(dev_branch):
             f"local {experiments} does not contain origin/{experiments}; fetch and fast-forward it first"
         )
 
-    dev_tip = run("git", "rev-parse", dev_branch).strip()
+    dev_tip = run_git_command("rev-parse", dev_branch).stdout.strip()
     tree = overlay_tree(dev_tip, old_tip, paths)
-    subjects = run(
-        "git", "log", "--reverse", "--format=%s", f"{built_tip}..{dev_tip}"
-    ).strip()
-    first_parent = old_tip or run("git", "rev-parse", BASE).strip()
+    subjects = run_git_command(
+        "log", "--reverse", "--format=%s", f"{built_tip}..{dev_tip}"
+    ).stdout.strip()
+    first_parent = old_tip or run_git_command("rev-parse", BASE).stdout.strip()
     parents = ["-p", first_parent, "-p", dev_tip]
-    new_tip = run(
-        "git", "commit-tree", tree, *parents, "-m", f"Experiment configs\n\n{subjects}"
-    ).strip()
+    new_tip = run_git_command(
+        "commit-tree", tree, *parents, "-m", f"Experiment configs\n\n{subjects}"
+    ).stdout.strip()
 
     worktree = branch_worktree(dev_branch)
     if worktree:
         require_clean(worktree, f"{experiments} not updated")
-    run("git", "update-ref", f"refs/heads/{experiments}", new_tip, old_tip or "0" * 40)
+    run_git_command(
+        "update-ref", f"refs/heads/{experiments}", new_tip, old_tip or "0" * 40
+    )
     move_branch(dev_branch, built_tip)
     print(f"{experiments} -> {new_tip[:11]}; {dev_branch} -> {built_tip[:11]}")
     print(
@@ -143,7 +136,7 @@ def experiments_add(dev_branch):
 
 
 def experiments(args):
-    dev_branch = env("DEV_BRANCH")
+    dev_branch = fetch_env_var("DEV_BRANCH")
     if args.action == "add":
         return experiments_add(dev_branch)
     print(experiments_line(dev_branch))

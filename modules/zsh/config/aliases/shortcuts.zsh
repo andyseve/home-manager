@@ -2,13 +2,15 @@
 alias showuser='cut -d: -f1 /etc/passwd'
 alias my-ip="curl http://ipecho.net/plain; echo"
 alias fetch="neofetch"
-alias prs="git-manager sync"
 
 alias viml="vim -u $HOME/.config/home-manager/modules/vim/config/vimrc.lite"
 alias vimn="vim -u $HOME/.config/home-manager/modules/vim/config/vimrc.noplugin"
 alias vimt="vim -u $HOME/.config/home-manager/modules/vim/config/vimrc.testing"
 
 alias rtorrent-attach="tmux -L rtorrent -S /tmp/rtorrent attach -t rtorrent"
+
+# git
+alias prs="git-manager sync"
 
 # directories
 alias cmu='cd ~/Documents/cmu'

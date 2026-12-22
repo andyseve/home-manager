@@ -1,17 +1,16 @@
 """`git-manager build-dev`: rebuild $DEV_BRANCH from origin/main and the listed branches."""
 
-import subprocess
 import sys
 
-from git_utils.common import (
+from git_utils.core import (
     BASE,
     display_path,
-    env,
     exists,
+    fetch_env_var,
     is_ancestor,
     listed_branches,
     move_branch,
-    run,
+    run_git_command,
 )
 
 EXPERIMENTS = "experiments"
@@ -35,40 +34,33 @@ def split_active(branches, dev_branch):
 
 
 def direct_commits(dev_branch):
-    """Commits made on the dev branch itself, newest first."""
     if not exists(f"refs/heads/{dev_branch}"):
         return []
-    return run(
-        "git", "rev-list", "--first-parent", "--no-merges", dev_branch, "--not", BASE
-    ).split()
+    return run_git_command(
+        "rev-list", "--first-parent", "--no-merges", dev_branch, "--not", BASE
+    ).stdout.split()
 
 
 def merge_tree(ours, theirs):
     """Return (tree, conflicted paths) of merging theirs into ours, without touching any worktree."""
-    result = subprocess.run(
-        (
-            "git",
-            "merge-tree",
-            "--write-tree",
-            "--name-only",
-            "--no-messages",
-            ours,
-            theirs,
-        ),
-        capture_output=True,
-        text=True,
+    stdout, returncode = run_git_command(
+        "merge-tree",
+        "--write-tree",
+        "--name-only",
+        "--no-messages",
+        ours,
+        theirs,
+        check=False,
     )
-    if result.returncode not in (0, 1):
-        raise subprocess.CalledProcessError(
-            result.returncode, result.args, result.stdout, result.stderr
-        )
-    tree, *paths = result.stdout.splitlines()
+    if returncode not in (0, 1):
+        sys.exit(f"git merge-tree {ours} {theirs} failed with exit code {returncode}")
+    tree, *paths = stdout.splitlines()
     return tree, [p for p in paths if p]
 
 
 def build_dev(_args):
-    dev_branch, reports = env("DEV_BRANCH"), env("REPORTS")
-    run("git", "fetch", "--quiet", "origin", BASE.removeprefix("origin/"))
+    dev_branch, reports = fetch_env_var("DEV_BRANCH"), fetch_env_var("REPORTS")
+    run_git_command("fetch", "--quiet", "origin", BASE.removeprefix("origin/"))
     branches, skipped = split_active(listed_branches(reports), dev_branch)
     for message in skipped:
         print(f"skip {message}")
@@ -79,7 +71,7 @@ def build_dev(_args):
             f"`git-manager {EXPERIMENTS} add` and code to a working branch first"
         )
 
-    tip = run("git", "rev-parse", BASE).strip()
+    tip = run_git_command("rev-parse", BASE).stdout.strip()
     for branch in branches:
         if is_ancestor(branch.name, tip):
             print(f"in   {branch.name} (merged with an earlier branch)")
@@ -98,9 +90,9 @@ def build_dev(_args):
             print(f"{dev_branch} left unchanged", file=sys.stderr)
             return 1
         message = f"Merge branch '{branch.name}' into {dev_branch}"
-        tip = run(
-            "git", "commit-tree", tree, "-p", tip, "-p", branch.name, "-m", message
-        ).strip()
+        tip = run_git_command(
+            "commit-tree", tree, "-p", tip, "-p", branch.name, "-m", message
+        ).stdout.strip()
         print(f"merge {branch.name}")
 
     worktree = move_branch(dev_branch, tip)
