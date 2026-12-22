@@ -15,21 +15,18 @@ directory. Only PR numbers listed in the yaml are fetched from GitHub.
 """
 
 import argparse
-import concurrent.futures
-import enum
-import json
-import subprocess  # nosec B404
 import sys
-from dataclasses import dataclass
 from pathlib import Path
 
 from git_utils.core import (
     Branch,
     BranchName,
-    CommandError,
+    PullRequest,
     Worktree,
+    belongs_to,
     display_path,
     fetch_env_var,
+    fetch_pull_requests,
     list_worktrees,
     listed_branches,
     run_git_command,
@@ -37,27 +34,6 @@ from git_utils.core import (
 
 DESC_START = "<!-- pr-description:start -->"
 DESC_END = "<!-- pr-description:end -->"
-
-
-class PrState(enum.Enum):
-    MERGED = "\uf419"
-    OPEN = "\uf407"
-    DRAFT = "\uf4dd"
-    CLOSED = "\uf4dc"
-
-
-@dataclass
-class PullRequest:
-    number: int
-    branch: BranchName
-    title: str
-    body: str
-    state: PrState
-    url: str
-
-
-def belongs_to(branch: BranchName, root_branch: BranchName) -> bool:
-    return branch == root_branch or branch.startswith(root_branch + "_")
 
 
 def project_worktrees(
@@ -75,26 +51,6 @@ def project_worktrees(
     return root, [
         w for w in worktrees if w.branch and belongs_to(w.branch, root.branch or "")
     ]
-
-
-def fetch_pull_request(number: int) -> PullRequest:
-    fields = "number,headRefName,title,body,state,isDraft,url"
-    result = subprocess.run(  # nosec B603
-        ("gh", "pr", "view", str(number), "--json", fields),
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    data = json.loads(result.stdout)
-    state = (
-        PrState.DRAFT
-        if data["isDraft"] and data["state"] == "OPEN"
-        else PrState[data["state"]]
-    )
-    body = data["body"].replace("\r\n", "\n").strip()
-    return PullRequest(
-        data["number"], data["headRefName"], data["title"], body, state, data["url"]
-    )
 
 
 def notes_name(branch: BranchName) -> str:
@@ -219,21 +175,6 @@ def check_branches(branches: list[Branch]) -> list[str]:
             )
         seen_numbers[number] = branch.name
     return flags
-
-
-def fetch_pull_requests(
-    numbers: list[int],
-) -> tuple[dict[int | None, PullRequest], list[str]]:
-    pull_requests: dict[int | None, PullRequest] = {}
-    flags: list[str] = []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
-        futures = {pool.submit(fetch_pull_request, n): n for n in numbers}
-        for future, number in futures.items():
-            try:
-                pull_requests[number] = future.result()
-            except CommandError as error:
-                flags.append(f"#{number}: gh pr view failed: {error.stderr.strip()}")
-    return pull_requests, flags
 
 
 def sync(args: argparse.Namespace) -> int:

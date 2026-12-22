@@ -8,14 +8,14 @@ from git_utils.core import (
     Branch,
     BranchName,
     GitCommit,
-    GitRef,
-    GitTree,
     display_path,
     exists,
     fetch_env_var,
     is_ancestor,
     listed_branches,
+    merge_tree,
     move_branch,
+    rev_parse,
     run_git_command,
 )
 
@@ -49,23 +49,6 @@ def direct_commits(dev_branch: BranchName) -> list[GitCommit]:
     ).stdout.split()
 
 
-def merge_tree(ours: GitRef, theirs: GitRef) -> tuple[GitTree, list[str]]:
-    """Return (tree, conflicted paths) of merging theirs into ours, without touching any worktree."""
-    stdout, returncode = run_git_command(
-        "merge-tree",
-        "--write-tree",
-        "--name-only",
-        "--no-messages",
-        ours,
-        theirs,
-        check=False,
-    )
-    if returncode not in (0, 1):
-        sys.exit(f"git merge-tree {ours} {theirs} failed with exit code {returncode}")
-    tree, *paths = stdout.splitlines()
-    return tree, [p for p in paths if p]
-
-
 def build_dev(_args: argparse.Namespace) -> int:
     dev_branch, reports = fetch_env_var("DEV_BRANCH"), fetch_env_var("REPORTS")
     run_git_command("fetch", "--quiet", "origin", BASE.removeprefix("origin/"))
@@ -79,7 +62,7 @@ def build_dev(_args: argparse.Namespace) -> int:
             f"`git-manager {EXPERIMENTS} add` and code to a working branch first"
         )
 
-    tip = run_git_command("rev-parse", BASE).stdout.strip()
+    tip = rev_parse(BASE)
     for branch in branches:
         if is_ancestor(branch.name, tip):
             print(f"in   {branch.name} (merged with an earlier branch)")

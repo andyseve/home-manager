@@ -10,17 +10,19 @@ from git_utils.core import (
     BASE,
     BranchName,
     GitCommit,
-    GitRef,
     GitTree,
     branch_worktree,
+    changed_paths,
     count,
     display_path,
     exists,
     fetch_env_var,
     is_ancestor,
+    log_line,
     move_branch,
     push_status,
     require_clean,
+    rev_parse,
     run_git_command,
 )
 from git_utils.dev import EXPERIMENTS, direct_commits
@@ -34,17 +36,13 @@ def experiments_line(dev_branch: BranchName) -> str:
     experiments = experiments_branch(dev_branch)
     if not exists(f"refs/heads/{experiments}"):
         return f"{experiments}  (does not exist yet)"
-    tip = run_git_command("log", "-1", "--format=%h %s", experiments).stdout.strip()
+    tip = log_line(experiments)
     runs = count(["--first-parent", experiments, "--not", BASE])
     return "  ".join(
         p
         for p in (experiments, tip, f"{runs} config commits", push_status(experiments))
         if p
     )
-
-
-def changed_paths(old: GitRef, new: GitRef) -> list[str]:
-    return run_git_command("diff", "--name-only", old, new).stdout.split()
 
 
 def under(path: str, prefixes: list[str]) -> bool:
@@ -99,7 +97,7 @@ def experiments_add(dev_branch: BranchName) -> int:
         sys.exit(
             f"{dev_branch} has direct commits below its merges; rebuild it after moving them"
         )
-    built_tip = run_git_command("rev-parse", f"{direct[-1]}^").stdout.strip()
+    built_tip = rev_parse(f"{direct[-1]}^")
     outside = [p for p in changed_paths(built_tip, dev_branch) if not under(p, paths)]
     if outside:
         sys.exit(
@@ -107,22 +105,18 @@ def experiments_add(dev_branch: BranchName) -> int:
             + "\n".join(f"  {p}" for p in outside)
         )
 
-    old_tip = (
-        run_git_command("rev-parse", experiments).stdout.strip()
-        if exists(f"refs/heads/{experiments}")
-        else None
-    )
+    old_tip = rev_parse(experiments) if exists(f"refs/heads/{experiments}") else None
     if exists(remote) and not (old_tip and is_ancestor(remote, old_tip)):
         sys.exit(
             f"local {experiments} does not contain origin/{experiments}; fetch and fast-forward it first"
         )
 
-    dev_tip = run_git_command("rev-parse", dev_branch).stdout.strip()
+    dev_tip = rev_parse(dev_branch)
     tree = overlay_tree(dev_tip, old_tip, paths)
     subjects = run_git_command(
         "log", "--reverse", "--format=%s", f"{built_tip}..{dev_tip}"
     ).stdout.strip()
-    first_parent = old_tip or run_git_command("rev-parse", BASE).stdout.strip()
+    first_parent = old_tip or rev_parse(BASE)
     parents = ["-p", first_parent, "-p", dev_tip]
     new_tip = run_git_command(
         "commit-tree", tree, *parents, "-m", f"Experiment configs\n\n{subjects}"

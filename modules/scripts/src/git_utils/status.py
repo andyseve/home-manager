@@ -14,6 +14,7 @@ from git_utils.core import (
     is_ancestor,
     list_worktrees,
     listed_branches,
+    log_line,
     push_status,
     run_git_command,
 )
@@ -62,9 +63,7 @@ def list_branches(args: argparse.Namespace) -> int:
     if not exists(f"refs/heads/{dev_branch}"):
         print(f"{dev_branch} does not exist yet")
     for sha in direct_commits(dev_branch):
-        print(
-            f"! {run_git_command('log', '-1', '--format=%h %s', sha).stdout.strip()} (made on {dev_branch} directly)"
-        )
+        print(f"! {log_line(sha)} (made on {dev_branch} directly)")
     print(experiments_line(dev_branch))
     for message in skipped:
         print(f"skip {message}")

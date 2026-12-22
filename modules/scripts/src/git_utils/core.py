@@ -1,5 +1,8 @@
 """Data structures and command helpers shared by the git-manager commands."""
 
+import concurrent.futures
+import enum
+import json
 import os
 
 # subprocess is only called with argv lists, never a shell string.
@@ -35,6 +38,23 @@ class Worktree:
     path: Path
     branch: BranchName | None
     head: GitCommit
+
+
+class PrState(enum.Enum):
+    MERGED = "\uf419"
+    OPEN = "\uf407"
+    DRAFT = "\uf4dd"
+    CLOSED = "\uf4dc"
+
+
+@dataclass
+class PullRequest:
+    number: int
+    branch: BranchName
+    title: str
+    body: str
+    state: PrState
+    url: str
 
 
 class CommandResult(NamedTuple):
@@ -85,6 +105,10 @@ def display_path(path: Path) -> str:
     return f"~/{path.relative_to(home)}" if path.is_relative_to(home) else str(path)
 
 
+def belongs_to(branch: BranchName, root_branch: BranchName) -> bool:
+    return branch == root_branch or branch.startswith(root_branch + "_")
+
+
 def exists(ref: GitRef) -> bool:
     return (
         run_git_command("rev-parse", "--verify", "--quiet", ref, check=False).returncode
@@ -103,6 +127,35 @@ def is_ancestor(ancestor: GitRef, descendant: GitRef) -> bool:
 
 def count(revisions: list[str]) -> int:
     return int(run_git_command("rev-list", "--count", *revisions).stdout)
+
+
+def rev_parse(ref: GitRef) -> GitCommit:
+    return run_git_command("rev-parse", ref).stdout.strip()
+
+
+def log_line(ref: GitRef) -> str:
+    return run_git_command("log", "-1", "--format=%h %s", ref).stdout.strip()
+
+
+def changed_paths(old: GitRef, new: GitRef) -> list[str]:
+    return run_git_command("diff", "--name-only", old, new).stdout.split()
+
+
+def merge_tree(ours: GitRef, theirs: GitRef) -> tuple[GitTree, list[str]]:
+    """Return (tree, conflicted paths) of merging theirs into ours, without touching any worktree."""
+    stdout, returncode = run_git_command(
+        "merge-tree",
+        "--write-tree",
+        "--name-only",
+        "--no-messages",
+        ours,
+        theirs,
+        check=False,
+    )
+    if returncode not in (0, 1):
+        sys.exit(f"git merge-tree {ours} {theirs} failed with exit code {returncode}")
+    tree, *paths = stdout.splitlines()
+    return tree, [p for p in paths if p]
 
 
 def push_status(branch: BranchName) -> str:
@@ -170,3 +223,38 @@ def listed_branches(reports: str) -> list[Branch]:
                 )
             )
     return branches
+
+
+def fetch_pull_request(number: int) -> PullRequest:
+    fields = "number,headRefName,title,body,state,isDraft,url"
+    result = subprocess.run(  # nosec B603
+        ("gh", "pr", "view", str(number), "--json", fields),
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    data = json.loads(result.stdout)
+    state = (
+        PrState.DRAFT
+        if data["isDraft"] and data["state"] == "OPEN"
+        else PrState[data["state"]]
+    )
+    body = data["body"].replace("\r\n", "\n").strip()
+    return PullRequest(
+        data["number"], data["headRefName"], data["title"], body, state, data["url"]
+    )
+
+
+def fetch_pull_requests(
+    numbers: list[int],
+) -> tuple[dict[int | None, PullRequest], list[str]]:
+    pull_requests: dict[int | None, PullRequest] = {}
+    flags: list[str] = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        futures = {pool.submit(fetch_pull_request, n): n for n in numbers}
+        for future, number in futures.items():
+            try:
+                pull_requests[number] = future.result()
+            except CommandError as error:
+                flags.append(f"#{number}: gh pr view failed: {error.stderr.strip()}")
+    return pull_requests, flags
