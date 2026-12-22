@@ -3,7 +3,7 @@
 import argparse
 from pathlib import Path
 
-from git_utils.core import (
+from git_manager.core import (
     BASE,
     Branch,
     BranchName,
@@ -18,8 +18,8 @@ from git_utils.core import (
     push_status,
     run_git_command,
 )
-from git_utils.dev import direct_commits, split_active
-from git_utils.experiments import experiments_line
+from git_manager.dev import direct_commits, split_active
+from git_manager.experiments import experiments_line
 
 
 def branch_status(

@@ -3,7 +3,7 @@
 import argparse
 import sys
 
-from git_utils.core import (
+from git_manager.core import (
     BASE,
     Branch,
     BranchName,

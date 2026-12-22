@@ -4,7 +4,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from git_utils.core import (
+from git_manager.core import (
     BASE,
     BranchName,
     branch_worktree,
@@ -15,8 +15,8 @@ from git_utils.core import (
     require_clean,
     run_git_command,
 )
-from git_utils.dev import EXPERIMENTS
-from git_utils.experiments import experiments_branch
+from git_manager.dev import EXPERIMENTS
+from git_manager.experiments import experiments_branch
 
 
 def dev_worktree(dev_branch: BranchName) -> Path | None:

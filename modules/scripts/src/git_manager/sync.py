@@ -18,7 +18,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from git_utils.core import (
+from git_manager.core import (
     Branch,
     BranchName,
     PullRequest,

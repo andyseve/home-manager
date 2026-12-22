@@ -12,8 +12,8 @@ dev branch, then moved onto it with `experiments add`; they may only touch $EXPE
 
 import argparse
 
-from git_utils import dev, experiments, status, switch, sync
-from git_utils.dev import EXPERIMENTS
+from git_manager import dev, experiments, status, switch, sync
+from git_manager.dev import EXPERIMENTS
 
 
 def main() -> int:

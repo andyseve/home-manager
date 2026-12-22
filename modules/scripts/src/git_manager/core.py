@@ -82,6 +82,26 @@ def run_git_command(
     return CommandResult(result.stdout or "", result.returncode)
 
 
+def run_gh_query(
+    *args: str,
+    cwd: Path | None = None,
+    env: dict[str, str] | None = None,
+    stdin: str | None = None,
+    check: bool = True,
+    capture_output: bool = True,
+) -> CommandResult:
+    result = subprocess.run(  # nosec B603
+        ("gh", *args),
+        cwd=cwd,
+        env=env,
+        input=stdin,
+        check=check,
+        capture_output=capture_output,
+        text=True,
+    )
+    return CommandResult(result.stdout or "", result.returncode)
+
+
 @overload
 def fetch_env_var(name: str, *, raise_error: Literal[True] = True) -> str: ...
 
@@ -227,12 +247,7 @@ def listed_branches(reports: str) -> list[Branch]:
 
 def fetch_pull_request(number: int) -> PullRequest:
     fields = "number,headRefName,title,body,state,isDraft,url"
-    result = subprocess.run(  # nosec B603
-        ("gh", "pr", "view", str(number), "--json", fields),
-        check=True,
-        capture_output=True,
-        text=True,
-    )
+    result = run_gh_query("pr", "view", str(number), "--json", fields)
     data = json.loads(result.stdout)
     state = (
         PrState.DRAFT

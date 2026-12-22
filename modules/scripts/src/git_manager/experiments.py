@@ -6,7 +6,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from git_utils.core import (
+from git_manager.core import (
     BASE,
     BranchName,
     GitCommit,
@@ -25,7 +25,7 @@ from git_utils.core import (
     rev_parse,
     run_git_command,
 )
-from git_utils.dev import EXPERIMENTS, direct_commits
+from git_manager.dev import EXPERIMENTS, direct_commits
 
 
 def experiments_branch(dev_branch: BranchName) -> BranchName:
