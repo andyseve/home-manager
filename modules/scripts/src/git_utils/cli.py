@@ -16,17 +16,6 @@ from git_utils import dev, experiments, status, switch, sync
 from git_utils.dev import EXPERIMENTS
 
 
-def add_command(commands, name, module, handler, help_text):
-    parser = commands.add_parser(
-        name,
-        help=help_text,
-        description=module.__doc__,
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-    )
-    parser.set_defaults(handler=handler)
-    return parser
-
-
 def main():
     parser = argparse.ArgumentParser(
         prog="git-manager",
@@ -35,50 +24,49 @@ def main():
     )
     commands = parser.add_subparsers(required=True)
 
-    sync_parser = add_command(
-        commands,
+    sync_parser = commands.add_parser(
         "sync",
-        sync,
-        sync.sync,
-        "write pull_requests.md and <branch>.md notes from branches.yaml and GitHub",
+        help="write pull_requests.md and <branch>.md notes from branches.yaml and GitHub",
+        description=sync.__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
+    sync_parser.set_defaults(handler=sync.sync)
     sync_parser.add_argument(
         "--force-sync-desc",
         action="store_true",
         help="overwrite local description blocks that differ from GitHub",
     )
 
-    add_command(
-        commands,
+    commands.add_parser(
         "list",
-        status,
-        status.list_branches,
-        "branch tree beyond origin/main, then a status line per branch",
-    )
-    add_command(
-        commands,
-        "build-dev",
-        dev,
-        dev.build_dev,
-        "rebuild $DEV_BRANCH; unchanged on a merge conflict",
-    )
+        help="branch tree beyond origin/main, then a status line per branch",
+        description=status.__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    ).set_defaults(handler=status.list_branches)
 
-    switch_parser = add_command(
-        commands,
+    commands.add_parser(
+        "build-dev",
+        help="rebuild $DEV_BRANCH; unchanged on a merge conflict",
+        description=dev.__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    ).set_defaults(handler=dev.build_dev)
+
+    switch_parser = commands.add_parser(
         "switch",
-        switch,
-        switch.switch,
-        "print the worktree of $DEV_BRANCH_<suffix>, of $DEV_BRANCH (no suffix), or detach the dev worktree on experiments",
+        help="print the worktree of $DEV_BRANCH_<suffix>, of $DEV_BRANCH (no suffix), or detach the dev worktree on experiments",
+        description=switch.__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
+    switch_parser.set_defaults(handler=switch.switch)
     switch_parser.add_argument("target", nargs="?", metavar=f"<suffix>|{EXPERIMENTS}")
 
-    experiments_parser = add_command(
-        commands,
+    experiments_parser = commands.add_parser(
         EXPERIMENTS,
-        experiments,
-        experiments.experiments,
-        "show the experiments branch; `add` moves config commits from dev onto it",
+        help="show the experiments branch; `add` moves config commits from dev onto it",
+        description=experiments.__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
+    experiments_parser.set_defaults(handler=experiments.experiments)
     experiments_parser.add_argument("action", nargs="?", choices=["add"])
 
     args, extra = parser.parse_known_args()
