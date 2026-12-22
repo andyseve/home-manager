@@ -1,7 +1,12 @@
 """`git-manager list`: the branch tree beyond origin/main, then a status line per branch."""
 
+import argparse
+from pathlib import Path
+
 from git_utils.core import (
     BASE,
+    Branch,
+    BranchName,
     count,
     display_path,
     exists,
@@ -16,7 +21,9 @@ from git_utils.dev import direct_commits, split_active
 from git_utils.experiments import experiments_line
 
 
-def branch_status(branch, dev_branch, worktrees):
+def branch_status(
+    branch: Branch, dev_branch: BranchName, worktrees: dict[BranchName, Path]
+) -> str:
     parts = [
         f"#{branch.pull_request}" if branch.pull_request else "no PR",
         f"[{branch.topic}]",
@@ -33,7 +40,7 @@ def branch_status(branch, dev_branch, worktrees):
     return "  ".join(p for p in parts if p)
 
 
-def list_branches(args):
+def list_branches(args: argparse.Namespace) -> int:
     dev_branch, reports = fetch_env_var("DEV_BRANCH"), fetch_env_var("REPORTS")
     active, skipped = split_active(listed_branches(reports), dev_branch)
     worktrees = {w.branch: w.path for w in list_worktrees() if w.branch}

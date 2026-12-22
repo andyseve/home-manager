@@ -16,7 +16,7 @@ from git_utils import dev, experiments, status, switch, sync
 from git_utils.dev import EXPERIMENTS
 
 
-def main():
+def main() -> int:
     parser = argparse.ArgumentParser(
         prog="git-manager",
         description=__doc__,

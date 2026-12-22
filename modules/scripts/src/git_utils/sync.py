@@ -14,6 +14,7 @@ Writes pull_requests.md and one <branch>.md per listed branch in the same
 directory. Only PR numbers listed in the yaml are fetched from GitHub.
 """
 
+import argparse
 import concurrent.futures
 import enum
 import json
@@ -23,7 +24,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from git_utils.core import (
+    Branch,
+    BranchName,
     CommandError,
+    Worktree,
     display_path,
     fetch_env_var,
     list_worktrees,
@@ -45,18 +49,20 @@ class PrState(enum.Enum):
 @dataclass
 class PullRequest:
     number: int
-    branch: str
+    branch: BranchName
     title: str
     body: str
     state: PrState
     url: str
 
 
-def belongs_to(branch, root_branch):
+def belongs_to(branch: BranchName, root_branch: BranchName) -> bool:
     return branch == root_branch or branch.startswith(root_branch + "_")
 
 
-def project_worktrees(worktrees, current_branch):
+def project_worktrees(
+    worktrees: list[Worktree], current_branch: BranchName | None
+) -> tuple[Worktree, list[Worktree]]:
     """Return (project root, its worktrees); a project root's branch is a `_`-prefix of its worktrees' branches."""
     roots = [
         w
@@ -65,13 +71,13 @@ def project_worktrees(worktrees, current_branch):
     ]
     if not roots:
         return worktrees[0], worktrees
-    root = min(roots, key=lambda w: len(w.branch))
+    root = min(roots, key=lambda w: len(w.branch or ""))
     return root, [
-        w for w in worktrees if w.branch and belongs_to(w.branch, root.branch)
+        w for w in worktrees if w.branch and belongs_to(w.branch, root.branch or "")
     ]
 
 
-def fetch_pull_request(number):
+def fetch_pull_request(number: int) -> PullRequest:
     fields = "number,headRefName,title,body,state,isDraft,url"
     result = subprocess.run(  # nosec B603
         ("gh", "pr", "view", str(number), "--json", fields),
@@ -91,11 +97,11 @@ def fetch_pull_request(number):
     )
 
 
-def notes_name(branch):
+def notes_name(branch: BranchName) -> str:
     return branch.replace("/", "-") + ".md"
 
 
-def description_block(pull_request):
+def description_block(pull_request: PullRequest | None) -> str:
     lines = [
         DESC_START,
         (
@@ -110,7 +116,7 @@ def description_block(pull_request):
     return "\n".join(lines + [DESC_END])
 
 
-def split_notes(text):
+def split_notes(text: str) -> tuple[str | None, str]:
     start, end = text.find(DESC_START), text.find(DESC_END)
     if start != 0 or end < 0:
         return None, text
@@ -118,7 +124,9 @@ def split_notes(text):
     return text[:end], text[end:]
 
 
-def sync_notes(path, branch, pull_request, force):
+def sync_notes(
+    path: Path, branch: BranchName, pull_request: PullRequest | None, force: bool
+) -> str | None:
     block = description_block(pull_request)
     if not path.exists():
         path.write_text(f"{block}\n\n## Notes\n")
@@ -137,14 +145,19 @@ def sync_notes(path, branch, pull_request, force):
     return f"{branch}: description in {path.name} differs from GitHub (rerun with --force-sync-desc to overwrite)"
 
 
-def group_by_topic(branches):
-    topics = {}
+def group_by_topic(branches: list[Branch]) -> dict[str, list[Branch]]:
+    topics: dict[str, list[Branch]] = {}
     for branch in branches:
         topics.setdefault(branch.topic, []).append(branch)
     return topics
 
 
-def render_summary(branches, pull_requests, branch_paths, extra_worktrees):
+def render_summary(
+    branches: list[Branch],
+    pull_requests: dict[int | None, PullRequest],
+    branch_paths: dict[BranchName | None, Path],
+    extra_worktrees: list[Worktree],
+) -> str:
     lines = ["# Pull requests", ""]
     for topic, topic_branches in group_by_topic(branches).items():
         lines += [f"## {topic}", ""]
@@ -162,28 +175,31 @@ def render_summary(branches, pull_requests, branch_paths, extra_worktrees):
         "| Branch | Description | PR | Worktree | Notes |",
         "| --- | --- | --- | --- | --- |",
     ]
-    rows = [(b.name, b.description, b.pull_request, True) for b in branches]
+    rows: list[tuple[BranchName | None, str | None, int | None, bool]] = [
+        (b.name, b.description, b.pull_request, True) for b in branches
+    ]
     rows += [(w.branch, None, None, False) for w in extra_worktrees]
-    for branch, description, number, has_notes in rows:
+    for name, description, number, has_notes in rows:
         pull_request = pull_requests.get(number)
         pull_request_cell = (
             f"[#{pull_request.number}]({pull_request.url})"
             if pull_request
             else (f"#{number}" if number else "")
         )
-        path = branch_paths.get(branch)
+        path = branch_paths.get(name)
         path_cell = f"`{display_path(path)}`" if path else ""
-        notes_cell = f"[notes]({notes_name(branch)})" if has_notes else ""
+        notes_cell = f"[notes]({notes_name(name)})" if has_notes and name else ""
         lines.append(
-            f"| `{branch}` | {description or ''} | {pull_request_cell} | {path_cell} | {notes_cell} |"
+            f"| `{name}` | {description or ''} | {pull_request_cell} | {path_cell} | {notes_cell} |"
         )
     return "\n".join(lines) + "\n"
 
 
-def check_branches(branches):
+def check_branches(branches: list[Branch]) -> list[str]:
     """Flag duplicate branches and PR numbers; clears PR numbers that are not integers."""
     flags = []
-    seen_topics, seen_numbers = {}, {}
+    seen_topics: dict[BranchName, str] = {}
+    seen_numbers: dict[int, BranchName] = {}
     for branch in branches:
         if branch.name in seen_topics:
             flags.append(
@@ -205,8 +221,11 @@ def check_branches(branches):
     return flags
 
 
-def fetch_pull_requests(numbers):
-    pull_requests, flags = {}, []
+def fetch_pull_requests(
+    numbers: list[int],
+) -> tuple[dict[int | None, PullRequest], list[str]]:
+    pull_requests: dict[int | None, PullRequest] = {}
+    flags: list[str] = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
         futures = {pool.submit(fetch_pull_request, n): n for n in numbers}
         for future, number in futures.items():
@@ -217,7 +236,7 @@ def fetch_pull_requests(numbers):
     return pull_requests, flags
 
 
-def sync(args):
+def sync(args: argparse.Namespace) -> int:
     reports = fetch_env_var("REPORTS")
     current_branch = run_git_command("branch", "--show-current").stdout.strip() or None
     _, worktrees = project_worktrees(list_worktrees(), current_branch)
@@ -246,7 +265,7 @@ def sync(args):
         if flag:
             flags.append(flag)
 
-    branch_paths = {w.branch: w.path for w in worktrees}
+    branch_paths: dict[BranchName | None, Path] = {w.branch: w.path for w in worktrees}
     listed = {b.name for b in branches}
     extra_worktrees = [w for w in worktrees if w.branch not in listed]
     (out_dir / "pull_requests.md").write_text(

@@ -1,9 +1,12 @@
 """`git-manager switch`: print the worktree to cd into, detaching the dev worktree for experiments."""
 
+import argparse
 import sys
+from pathlib import Path
 
 from git_utils.core import (
     BASE,
+    BranchName,
     branch_worktree,
     exists,
     fetch_env_var,
@@ -16,7 +19,7 @@ from git_utils.dev import EXPERIMENTS
 from git_utils.experiments import experiments_branch
 
 
-def dev_worktree(dev_branch):
+def dev_worktree(dev_branch: BranchName) -> Path | None:
     """The worktree on the dev branch, or the one detached on the experiments branch."""
     path = branch_worktree(dev_branch)
     if path:
@@ -35,7 +38,7 @@ def dev_worktree(dev_branch):
     )
 
 
-def switch(args):
+def switch(args: argparse.Namespace) -> int:
     dev_branch = fetch_env_var("DEV_BRANCH")
     if args.target == EXPERIMENTS:
         experiments = experiments_branch(dev_branch)

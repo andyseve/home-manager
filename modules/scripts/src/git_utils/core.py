@@ -7,18 +7,23 @@ import subprocess  # nosec B404
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import NamedTuple
+from typing import Literal, NamedTuple, TypeAlias, overload
 
 import yaml
 
-BASE = "origin/main"
+GitRef: TypeAlias = str  # anything git resolves: a branch, ref, sha, or `<rev>^`
+GitCommit: TypeAlias = str  # a full commit sha
+GitTree: TypeAlias = str  # a tree sha
+BranchName: TypeAlias = str  # without refs/heads/
+
+BASE: GitRef = "origin/main"
 BRANCH_FIELDS = ("description", "pull_request", "skip_dev")
-CommandError = subprocess.CalledProcessError
+CommandError: TypeAlias = subprocess.CalledProcessError
 
 
 @dataclass
 class Branch:
-    name: str
+    name: BranchName
     topic: str
     description: str | None
     pull_request: int | None
@@ -28,18 +33,23 @@ class Branch:
 @dataclass
 class Worktree:
     path: Path
-    branch: str | None
-    head: str
+    branch: BranchName | None
+    head: GitCommit
 
 
 class CommandResult(NamedTuple):
-    stdout: str | None
+    stdout: str  # empty without capture_output
     returncode: int
 
 
 def run_git_command(
-    *args, cwd=None, env=None, stdin=None, check=True, capture_output=True
-):
+    *args: str,
+    cwd: Path | None = None,
+    env: dict[str, str] | None = None,
+    stdin: str | None = None,
+    check: bool = True,
+    capture_output: bool = True,
+) -> CommandResult:
     result = subprocess.run(  # nosec B603
         ("git", *args),
         cwd=cwd,
@@ -49,10 +59,18 @@ def run_git_command(
         capture_output=capture_output,
         text=True,
     )
-    return CommandResult(result.stdout, result.returncode)
+    return CommandResult(result.stdout or "", result.returncode)
 
 
-def fetch_env_var(name, *, raise_error=True):
+@overload
+def fetch_env_var(name: str, *, raise_error: Literal[True] = True) -> str: ...
+
+
+@overload
+def fetch_env_var(name: str, *, raise_error: Literal[False]) -> str | None: ...
+
+
+def fetch_env_var(name: str, *, raise_error: bool = True) -> str | None:
     value = os.environ.get(name)
     if value:
         return value
@@ -62,19 +80,19 @@ def fetch_env_var(name, *, raise_error=True):
     return None
 
 
-def display_path(path):
+def display_path(path: Path) -> str:
     home = Path.home()
     return f"~/{path.relative_to(home)}" if path.is_relative_to(home) else str(path)
 
 
-def exists(ref):
+def exists(ref: GitRef) -> bool:
     return (
         run_git_command("rev-parse", "--verify", "--quiet", ref, check=False).returncode
         == 0
     )
 
 
-def is_ancestor(ancestor, descendant):
+def is_ancestor(ancestor: GitRef, descendant: GitRef) -> bool:
     return (
         run_git_command(
             "merge-base", "--is-ancestor", ancestor, descendant, check=False
@@ -83,11 +101,11 @@ def is_ancestor(ancestor, descendant):
     )
 
 
-def count(revisions):
+def count(revisions: list[str]) -> int:
     return int(run_git_command("rev-list", "--count", *revisions).stdout)
 
 
-def push_status(branch):
+def push_status(branch: BranchName) -> str:
     remote = f"refs/remotes/origin/{branch}"
     if not exists(remote):
         return "not pushed"
@@ -95,7 +113,7 @@ def push_status(branch):
     return f"{unpushed} unpushed" if unpushed else ""
 
 
-def list_worktrees():
+def list_worktrees() -> list[Worktree]:
     worktrees = []
     for block in (
         run_git_command("worktree", "list", "--porcelain").stdout.strip().split("\n\n")
@@ -108,11 +126,11 @@ def list_worktrees():
     return worktrees
 
 
-def branch_worktree(branch):
+def branch_worktree(branch: BranchName) -> Path | None:
     return next((w.path for w in list_worktrees() if w.branch == branch), None)
 
 
-def require_clean(worktree, action):
+def require_clean(worktree: Path, action: str) -> None:
     status = run_git_command(
         "status", "--porcelain", "--untracked-files=no", cwd=worktree
     ).stdout
@@ -120,7 +138,7 @@ def require_clean(worktree, action):
         sys.exit(f"{display_path(worktree)} has uncommitted changes; {action}")
 
 
-def move_branch(branch, target):
+def move_branch(branch: BranchName, target: GitCommit) -> Path | None:
     worktree = branch_worktree(branch)
     if worktree:
         require_clean(worktree, f"{branch} not moved to {target[:11]}")
@@ -130,7 +148,7 @@ def move_branch(branch, target):
     return worktree
 
 
-def listed_branches(reports):
+def listed_branches(reports: str) -> list[Branch]:
     yaml_path = Path(reports) / "pull_requests" / "branches.yaml"
     if not yaml_path.exists():
         sys.exit(f"missing {yaml_path}; see `git-manager sync --help` for its format")

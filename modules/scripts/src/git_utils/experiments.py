@@ -1,5 +1,6 @@
 """`git-manager experiments`: the append-only $DEV_BRANCH-experiments branch of experiment configs."""
 
+import argparse
 import os
 import sys
 import tempfile
@@ -7,6 +8,10 @@ from pathlib import Path
 
 from git_utils.core import (
     BASE,
+    BranchName,
+    GitCommit,
+    GitRef,
+    GitTree,
     branch_worktree,
     count,
     display_path,
@@ -21,11 +26,11 @@ from git_utils.core import (
 from git_utils.dev import EXPERIMENTS, direct_commits
 
 
-def experiments_branch(dev_branch):
+def experiments_branch(dev_branch: BranchName) -> BranchName:
     return f"{dev_branch}-{EXPERIMENTS}"
 
 
-def experiments_line(dev_branch):
+def experiments_line(dev_branch: BranchName) -> str:
     experiments = experiments_branch(dev_branch)
     if not exists(f"refs/heads/{experiments}"):
         return f"{experiments}  (does not exist yet)"
@@ -38,20 +43,22 @@ def experiments_line(dev_branch):
     )
 
 
-def changed_paths(old, new):
+def changed_paths(old: GitRef, new: GitRef) -> list[str]:
     return run_git_command("diff", "--name-only", old, new).stdout.split()
 
 
-def under(path, prefixes):
+def under(path: str, prefixes: list[str]) -> bool:
     return any(path == p or path.startswith(p.rstrip("/") + "/") for p in prefixes)
 
 
-def overlay_tree(dev_tip, experiments_tip, paths):
+def overlay_tree(
+    dev_tip: GitCommit, experiments_tip: GitCommit | None, paths: list[str]
+) -> GitTree:
     """Tree of dev_tip plus the files under paths that only experiments_tip has."""
     with tempfile.TemporaryDirectory() as tmp:
         index_env = {**os.environ, "GIT_INDEX_FILE": str(Path(tmp) / "index")}
 
-        def git(*args, stdin=None):
+        def git(*args: str, stdin: str | None = None) -> str:
             return run_git_command(*args, env=index_env, stdin=stdin).stdout
 
         git("read-tree", dev_tip)
@@ -66,13 +73,13 @@ def overlay_tree(dev_tip, experiments_tip, paths):
         return git("write-tree").strip()
 
 
-def experiments_add(dev_branch):
+def experiments_add(dev_branch: BranchName) -> int:
     paths = [p for p in fetch_env_var("EXPERIMENT_PATHS").split(":") if p]
     experiments = experiments_branch(dev_branch)
     remote = f"refs/remotes/origin/{experiments}"
-    if branch_worktree(experiments):
+    if worktree := branch_worktree(experiments):
         sys.exit(
-            f"{experiments} is checked out in {display_path(branch_worktree(experiments))}; it must have no worktree"
+            f"{experiments} is checked out in {display_path(worktree)}; it must have no worktree"
         )
 
     direct = direct_commits(dev_branch)
@@ -135,7 +142,7 @@ def experiments_add(dev_branch):
     return 0
 
 
-def experiments(args):
+def experiments(args: argparse.Namespace) -> int:
     dev_branch = fetch_env_var("DEV_BRANCH")
     if args.action == "add":
         return experiments_add(dev_branch)

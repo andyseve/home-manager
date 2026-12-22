@@ -1,9 +1,15 @@
 """`git-manager build-dev`: rebuild $DEV_BRANCH from origin/main and the listed branches."""
 
+import argparse
 import sys
 
 from git_utils.core import (
     BASE,
+    Branch,
+    BranchName,
+    GitCommit,
+    GitRef,
+    GitTree,
     display_path,
     exists,
     fetch_env_var,
@@ -16,7 +22,9 @@ from git_utils.core import (
 EXPERIMENTS = "experiments"
 
 
-def split_active(branches, dev_branch):
+def split_active(
+    branches: list[Branch], dev_branch: BranchName
+) -> tuple[list[Branch], list[str]]:
     """Return (branches with commits beyond BASE, skip messages)."""
     active, skipped = [], []
     for branch in branches:
@@ -33,7 +41,7 @@ def split_active(branches, dev_branch):
     return active, skipped
 
 
-def direct_commits(dev_branch):
+def direct_commits(dev_branch: BranchName) -> list[GitCommit]:
     if not exists(f"refs/heads/{dev_branch}"):
         return []
     return run_git_command(
@@ -41,7 +49,7 @@ def direct_commits(dev_branch):
     ).stdout.split()
 
 
-def merge_tree(ours, theirs):
+def merge_tree(ours: GitRef, theirs: GitRef) -> tuple[GitTree, list[str]]:
     """Return (tree, conflicted paths) of merging theirs into ours, without touching any worktree."""
     stdout, returncode = run_git_command(
         "merge-tree",
@@ -58,7 +66,7 @@ def merge_tree(ours, theirs):
     return tree, [p for p in paths if p]
 
 
-def build_dev(_args):
+def build_dev(_args: argparse.Namespace) -> int:
     dev_branch, reports = fetch_env_var("DEV_BRANCH"), fetch_env_var("REPORTS")
     run_git_command("fetch", "--quiet", "origin", BASE.removeprefix("origin/"))
     branches, skipped = split_active(listed_branches(reports), dev_branch)
