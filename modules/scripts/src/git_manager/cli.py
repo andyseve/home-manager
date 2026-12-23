@@ -1,19 +1,14 @@
-"""Manage a project's branches, PRs, and dev and experiments branches.
+"""Manage a project's branches, pull requests, and worktrees.
 
-$DEV_BRANCH (`<user>-<project>` or `<user>/<project>`) is origin/main with every branch in
-$REPORTS/pull_requests/branches.yaml merged in, except those marked `skip_dev: true` and those missing
-locally or already on origin/main. Working branches are `$DEV_BRANCH_<task>`.
-
-$DEV_BRANCH-experiments holds experiment configs. It only ever gains commits, has no worktree of its
-own, starts from origin/main, and each of its commits has the dev tip it ran on as second parent. Configs are committed on the
-dev branch, then moved onto it with `experiments add`; they may only touch $EXPERIMENT_PATHS
-(colon-separated repo paths).
+`build-dev` builds a fresh snapshot from origin/main and the eligible branches in
+$REPORTS/pull_requests/branches.yaml, then records it on $DEV_BRANCH.
+Working branches use $DEV_BRANCH_<task>. Track $DEV_BRANCH_config like any other
+working branch and commit project configs there.
 """
 
 import argparse
 
-from git_manager import dev, experiments, status, switch, sync
-from git_manager.dev import EXPERIMENTS
+from git_manager import dev, status, switch, sync
 
 
 def main() -> int:
@@ -46,28 +41,19 @@ def main() -> int:
 
     commands.add_parser(
         "build-dev",
-        help="rebuild $DEV_BRANCH; unchanged on a merge conflict",
+        help="record a fresh snapshot of main and listed branches on $DEV_BRANCH",
         description=dev.__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     ).set_defaults(handler=dev.build_dev)
 
     switch_parser = commands.add_parser(
         "switch",
-        help="print the worktree of $DEV_BRANCH_<suffix>, of $DEV_BRANCH (no suffix), or detach the dev worktree on experiments",
+        help="print the worktree of $DEV_BRANCH_<suffix> or $DEV_BRANCH (no suffix)",
         description=switch.__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     switch_parser.set_defaults(handler=switch.switch)
-    switch_parser.add_argument("target", nargs="?", metavar=f"<suffix>|{EXPERIMENTS}")
-
-    experiments_parser = commands.add_parser(
-        EXPERIMENTS,
-        help="show the experiments branch; `add` moves config commits from dev onto it",
-        description=experiments.__doc__,
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-    )
-    experiments_parser.set_defaults(handler=experiments.experiments)
-    experiments_parser.add_argument("action", nargs="?", choices=["add"])
+    switch_parser.add_argument("target", nargs="?", metavar="<suffix>")
 
     args, extra = parser.parse_known_args()
     if args.handler is status.list_branches:

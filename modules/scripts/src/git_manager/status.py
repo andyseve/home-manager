@@ -19,7 +19,6 @@ from git_manager.core import (
     run_git_command,
 )
 from git_manager.dev import direct_commits, split_active
-from git_manager.experiments import experiments_line
 
 
 def branch_status(
@@ -64,7 +63,6 @@ def list_branches(args: argparse.Namespace) -> int:
         print(f"{dev_branch} does not exist yet")
     for sha in direct_commits(dev_branch):
         print(f"! {log_line(sha)} (made on {dev_branch} directly)")
-    print(experiments_line(dev_branch))
     for message in skipped:
         print(f"skip {message}")
     return 0

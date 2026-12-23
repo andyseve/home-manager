@@ -1,4 +1,4 @@
-"""`git-manager build-dev`: rebuild $DEV_BRANCH from origin/main and the listed branches."""
+"""`git-manager build-dev`: build a fresh snapshot and record it on $DEV_BRANCH."""
 
 import argparse
 import sys
@@ -8,18 +8,17 @@ from git_manager.core import (
     Branch,
     BranchName,
     GitCommit,
+    branch_worktree,
     display_path,
     exists,
     fetch_env_var,
     is_ancestor,
     listed_branches,
     merge_tree,
-    move_branch,
+    require_clean,
     rev_parse,
     run_git_command,
 )
-
-EXPERIMENTS = "experiments"
 
 
 def split_active(
@@ -56,37 +55,65 @@ def build_dev(_args: argparse.Namespace) -> int:
     for message in skipped:
         print(f"skip {message}")
 
-    if direct := direct_commits(dev_branch):
-        sys.exit(
-            f"{dev_branch} has {len(direct)} commit(s) made on it directly; move configs with "
-            f"`git-manager {EXPERIMENTS} add` and code to a working branch first"
-        )
-
-    tip = rev_parse(BASE)
-    for branch in branches:
-        if is_ancestor(branch.name, tip):
-            print(f"in   {branch.name} (merged with an earlier branch)")
+    dev_ref = f"refs/heads/{dev_branch}"
+    starting_tip = rev_parse(dev_ref) if exists(dev_ref) else None
+    base = rev_parse(BASE)
+    previous = starting_tip or base
+    snapshot = base
+    tree = rev_parse(f"{base}^{{tree}}")
+    inputs = [(BASE, base)] + [
+        (branch.name, rev_parse(f"refs/heads/{branch.name}")) for branch in branches
+    ]
+    merged = []
+    for name, source_tip in inputs[1:]:
+        if is_ancestor(source_tip, snapshot):
             continue
-        tree, conflicts = merge_tree(tip, branch.name)
+        tree, conflicts = merge_tree(snapshot, source_tip)
         if conflicts:
-            _, main_conflicts = merge_tree(BASE, branch.name)
-            cause = (
-                f"rebase it onto {BASE}"
-                if main_conflicts
-                else "it conflicts with branches merged before it"
-            )
-            print(f"FLAG: {branch.name}: merge conflicts ({cause}):", file=sys.stderr)
+            print(f"ERROR: {name}: merge conflicts in {dev_branch}:", file=sys.stderr)
             for path in conflicts:
                 print(f"  {path}", file=sys.stderr)
             print(f"{dev_branch} left unchanged", file=sys.stderr)
             return 1
-        message = f"Merge branch '{branch.name}' into {dev_branch}"
-        tip = run_git_command(
-            "commit-tree", tree, "-p", tip, "-p", branch.name, "-m", message
+        # Temporary commits let each merge see the ancestry of earlier inputs.
+        snapshot = run_git_command(
+            "commit-tree", tree, "-p", snapshot, "-p", source_tip, "-m", f"Merge {name}"
         ).stdout.strip()
-        print(f"merge {branch.name}")
+        merged.append(name)
 
-    worktree = move_branch(dev_branch, tip)
+    new_parents = {
+        source_tip: None
+        for _, source_tip in inputs
+        if not is_ancestor(source_tip, previous)
+    }
+    tip = previous
+    if new_parents or tree != rev_parse(f"{previous}^{{tree}}"):
+        parents = ["-p", previous]
+        for source_tip in new_parents:
+            parents.extend(("-p", source_tip))
+        message = "\n".join(
+            [
+                f"Integrate branches into {dev_branch}",
+                "",
+                f"Previous dev: {previous}" if starting_tip else f"Base: {previous}",
+                "",
+                "Inputs:",
+                *(f"- {name} at {source_tip}" for name, source_tip in inputs),
+            ]
+        )
+        tip = run_git_command(
+            "commit-tree", tree, *parents, "-m", message
+        ).stdout.strip()
+
+    worktree = branch_worktree(dev_branch)
+    if tip != starting_tip:
+        if worktree:
+            require_clean(worktree, f"{dev_branch} not updated")
+            run_git_command("merge", "--quiet", "--ff-only", tip, cwd=worktree)
+        else:
+            run_git_command("update-ref", dev_ref, tip, starting_tip or "")
+        for name in merged:
+            print(f"merge {name}")
     where = f" in {display_path(worktree)}" if worktree else ""
     print(f"{dev_branch} -> {tip[:11]}{where}")
     return 0

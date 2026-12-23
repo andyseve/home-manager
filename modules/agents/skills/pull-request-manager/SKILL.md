@@ -49,13 +49,19 @@ Args:
 
 ### Command: `git-manager build-dev`
 
-Inputs:
-- `branches.yaml`, `$DEV_BRANCH`, `$EXPERIMENT_PATHS`.
+Run `git-manager build-dev` with `$DEV_BRANCH` set. The command builds a fresh
+snapshot by merging eligible local branches from `$REPORTS/pull_requests/branches.yaml`
+onto `origin/main`. It skips branches marked `skip_dev: true`, missing local branches,
+branches outside the project, and branches already on main.
 
-Outputs:
-- `$DEV_BRANCH` rebuilt as `origin/main` with every listed branch merged in `branches.yaml` order,
-  except those marked `skip_dev: true`.
+Dev records the resulting tree in one commit with its previous tip as the first
+parent. The commit message lists the input branches and their commit IDs. Changes
+from a removed branch or a direct commit on dev stay in history and appear in the
+new snapshot only if they are present in the current inputs.
 
-Comments:
-- On a conflict it prints a `FLAG:` with the files and leaves the dev branch unchanged. Fix it by
-  rebasing the branch onto `origin/main` (ask first).
+Keep project configs on `$DEV_BRANCH_config` and list it in `branches.yaml` like
+any other working branch. With a worktree for it, `git-manager switch config`
+selects that worktree.
+
+On a merge conflict the command prints an `ERROR:` with the affected files and
+leaves the dev branch unchanged. Ask before rebasing a branch to resolve a conflict.

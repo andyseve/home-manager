@@ -157,10 +157,6 @@ def log_line(ref: GitRef) -> str:
     return run_git_command("log", "-1", "--format=%h %s", ref).stdout.strip()
 
 
-def changed_paths(old: GitRef, new: GitRef) -> list[str]:
-    return run_git_command("diff", "--name-only", old, new).stdout.split()
-
-
 def merge_tree(ours: GitRef, theirs: GitRef) -> tuple[GitTree, list[str]]:
     """Return (tree, conflicted paths) of merging theirs into ours, without touching any worktree."""
     stdout, returncode = run_git_command(
@@ -209,16 +205,6 @@ def require_clean(worktree: Path, action: str) -> None:
     ).stdout
     if status.strip():
         sys.exit(f"{display_path(worktree)} has uncommitted changes; {action}")
-
-
-def move_branch(branch: BranchName, target: GitCommit) -> Path | None:
-    worktree = branch_worktree(branch)
-    if worktree:
-        require_clean(worktree, f"{branch} not moved to {target[:11]}")
-        run_git_command("reset", "--quiet", "--keep", target, cwd=worktree)
-    else:
-        run_git_command("branch", "--force", branch, target)
-    return worktree
 
 
 def listed_branches(reports: str) -> list[Branch]:
