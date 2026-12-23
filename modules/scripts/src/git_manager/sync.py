@@ -215,5 +215,5 @@ def sync(args: argparse.Namespace) -> int:
 
     print(f"wrote {display_path(out_dir / 'pull_requests.md')}")
     for flag in flags:
-        print(f"FLAG: {flag}", file=sys.stderr)
+        print(f"WARN: {flag}", file=sys.stderr)
     return 1 if flags else 0

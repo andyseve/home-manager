@@ -1,9 +1,9 @@
+---
+name: pull-request-manager
+description: Track and manage the project's branches and PRs.
+---
+
 # Pull request manager
----
-- name: pull-request-manager
-- description: Track and manage the project's branches and PRs.
-- instructions: Use when asked to list project's branches or worktrees or PRs.
----
 ## Commands
 `git-manager --help` lists every command; `git-manager <command> --help` gives details.
 
@@ -31,9 +31,9 @@ Args:
 
 Comments:
 - This command can be used from any associated worktree, and supports two branch name formats
-  - <name_format_with_hyphen>
-  - <name_format_with_slash>
-- If this code exists with error code 1, then report every `ERROR:` line to the user.
+  - `<user>-<project>`
+  - `<user>/<project>`
+- If `git-manager sync` exits with status 1, report every `WARN:` line to the user.
 
 ### Command: `git-manager list`
 
